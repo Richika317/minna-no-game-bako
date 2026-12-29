@@ -40,3 +40,4 @@ dialog{border:0;background:#fbfaf5;clip-path:var(--torn);padding:26px 20px 30px;
 #toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);max-width:420px;margin:auto;background:var(--ink);color:#fff;clip-path:var(--strip);padding:14px 22px;text-align:center;z-index:20}
 @keyframes pop{from{transform:scale(.3) rotate(12deg)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.runner{position:fixed;left:0;right:0;bottom:0;width:100%;height:170px;pointer-events:none;z-index:9}

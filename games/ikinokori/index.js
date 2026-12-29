@@ -2,6 +2,7 @@
 import { MICROS, W, H } from './micro.js';
 import { pigeon, LETTER } from './art.js';
 import * as R from './rules.js';
+import { plan, AFTER } from './cameo.js';
 import { boil, E, fill, brush, scribble, at, text, heart, mark, clamp, hash, R as rect } from '../../js/ink.js';
 import { box } from '../../js/box.js';
 import { head, picture } from '../../js/photo.js';
@@ -27,7 +28,8 @@ export default {
   mount(root, { net, room, uid, solo, who }) {
     root.innerHTML = '<div class="iki"><canvas class="hud"></canvas><div class="stage"><canvas class="game"></canvas></div><canvas class="fuse"></canvas><div class="ojama" hidden></div></div>';
     const $ = s => root.querySelector(s), cv = $('.game'), c = cv.getContext('2d'), hud = $('.hud'), fuse = $('.fuse'), oj = $('.ojama'), hc = hud.getContext('2d'), fc = fuse.getContext('2d');
-    let raf, key = '', o = null, sent = false, settling = 0, lastOk = null, okAt = 0, lastTick = 0, seen = {}, sentOj = false, dead = false, cue = '';
+    let raf, key = '', o = null, sent = false, settling = 0, lastOk = null, okAt = 0, lastTick = 0, seen = {}, sentOj = false, dead = false, cue = '', gag = null, rung = {};
+    const d = (p, x, y, s, mood) => head(c, p, x, y, s, mood), once = (k, n) => { if (!rung[k]) { rung[k] = 1; play(n); } };
     const m = () => room.data.match, move = (kind, mt, u) => `moves/${mt.id}/${kind}/r${mt.n}/${u}`, got = (kind, mt) => room.data.moves?.[mt.id]?.[kind]?.['r' + mt.n] || {};
     for (const n in LETTER) document.fonts?.load(`40px "${LETTER[n][0]}"`, 'よけろ').catch(() => {});
     document.fonts?.load('40px "Yusei Magic"', 'のこり').catch(() => {});
@@ -48,17 +50,18 @@ export default {
       const live = R.alive(mt), missed = Object.keys(mt.miss || {}), outs = missed.filter(u => !mt.lives[u] || mt.sudden), all = Object.keys(mt.lives), sp = R.speedOf(mt.n), beat = Math.abs(Math.sin(x / 1000 * Math.PI * 2 * sp)), sec = x / 1000;
       const up = mt.n > 1 && sp > R.speedOf(mt.n - 1), [b1, b2] = outs.length ? ['#c9302a', '#b82420'] : missed.length ? ['#e58a1f', '#d97c12'] : ['#38a3b8', '#2f95aa'];
       boil(sec); c.fillStyle = b1; c.fillRect(0, 0, W, H); scribble(c, rect(-10, -10, 380, 580), b2, { gap: 34, w: 17, rot: -.5 });
+      const gr = gag?.rest, gs = gr ? (x - gr.at * R.times(mt.n).intro) / 1150 : -1, on = gr && gs > 0 && gs < 1, same = on && gr.same ? gag.p[0] : null; if (on) { once('rest', gr.se); if (gr.behind) gr.draw(c, gs, sec, d, gag.p); }
       const big = mt.sudden ? '全滅！？' : outs.length ? (outs.length === 1 ? who(outs[0]).name : outs.length + '人') : up ? 'はやくなる！' : mt.n === 1 ? '4回ミスで負け' : missed.length ? 'ミス！' : '全員セーフ！';
       const sub = mt.sudden ? 'ハート1つで決着戦' : outs.length ? 'だつらく〜！' : `のこり${live.length}人`, z = Math.max(1, 2.2 - x / 160), fit = Math.min(54, 330 / Math.max(3, [...big].length) * .98);
       at(c, 180, 48, -.04, z, () => text(c, big, 0, 0, fit, '#fff', { outline: '#191514', ow: 12 })); text(c, sub, 180, 96, 27, '#ffe34d', { outline: '#191514', ow: 8, rot: .02 });
       const cols = all.length <= 4 ? 2 : all.length <= 9 ? 3 : 4, rows = Math.ceil(all.length / cols), cw = 340 / cols, ch = Math.min(146, 270 / rows), hs = Math.min(cw / 112, ch / 152, 1);
       all.forEach((u, i) => {
         const hit = missed.includes(u), gone = !(mt.lives[u] > 0), px = 10 + cw * (i % cols + .5), py = 124 + ch * (Math.floor(i / cols) + .46), jump = gone ? 0 : hit ? Math.sin(x / 28) * Math.max(0, 1 - x / 700) * 12 : 0;
-        head(c, who(u), px + jump, py - (gone ? 0 : beat * 9 * hs), hs * .86, gone ? 'dead' : hit ? 'miss' : 'ok');
-        text(c, who(u).name, px, py + 53 * hs + 3, Math.max(13, 19 * hs), '#fff', { outline: '#191514', ow: 5 });
+        head(c, same || who(u), px + jump, py - (gone ? 0 : beat * 9 * hs), hs * .86, gone ? 'dead' : hit ? 'miss' : 'ok');
+        text(c, (same || who(u)).name, px, py + 53 * hs + 3, Math.max(13, 19 * hs), '#fff', { outline: '#191514', ow: 5 });
         if (!gone) for (let k = 0; k < R.HEARTS; k++) heart(c, px + (k - 1.5) * 19 * hs, py + 72 * hs + 3, hs * .52, k < mt.lives[u], sec);
       });
-      box(c, 180, 478, .78 + beat * .035, 0, `${mt.n}回戦`, Math.sin(x / 40) * (x % 900 > 640 ? 5 : 0));
+      box(c, 180, 478, .78 + beat * .035, on && gr.box ? 1 : 0, `${mt.n}回戦`, Math.sin(x / 40) * (x % 900 > 640 ? 5 : 0)); if (on && !gr.behind) gr.draw(c, gs, sec, d, gag.p);
     }
     const drawWord = (k) => {
       const [font, col, line] = LETTER[o.id], cs = [...o.word], s = Math.min(92, 330 / cs.length);
@@ -78,14 +81,14 @@ export default {
     }
 
     function newRound(mt) {
-      hush(); o = makeMicro(mt); o.se = n => play(n); sent = false; lastOk = null; seen = {}; sentOj = false; lastTick = 0; cue = '';
+      hush(); o = makeMicro(mt); o.se = n => play(n); sent = false; lastOk = null; seen = {}; sentOj = false; lastTick = 0; cue = ''; rung = {}; gag = plan(mt, Object.keys(mt.lives).map(u => ({ ...who(u), u })));
+      if (gag.inside) o.pal = (g, x, y, s, mood) => head(g, gag.p[0], x, y, s, mood);
       dead = !(mt.lives[uid] > 0); oj.hidden = !dead || solo; paintOj(); bgm(R.speedOf(mt.n));
       const missed = Object.keys(mt.miss || {}), outs = missed.filter(u => !mt.lives[u]); play(outs.length || mt.sudden ? 'out' : missed.includes(uid) ? 'ng' : mt.n === 1 ? 'start' : 'ok');
       if (mt.n > 1 && R.speedOf(mt.n) > R.speedOf(mt.n - 1) && !outs.length) setTimeout(() => play('speed'), 350);
       window.__micro = o; // 自動テスト用
     }
-    // このミニゲームに顔を出す友だち（全員の画面で同じ人）
-    const friend = mt => { const us = Object.keys(mt.lives).filter(u => who(u).pic); return us.length ? picture(who(us[Math.floor(hash(mt.seed % 9973 + mt.n) * us.length)]).pic) : null; };
+    const friend = () => gag.inside ? picture(gag.p[0].pic) : null;
     function effects(mt, now) {
       const fx = got('oja', mt); for (const u in fx) if (!seen[u]) { seen[u] = { t: now, kind: fx[u], u, y: 160 + (u.charCodeAt(0) * 37 + u.length * 91 + u.charCodeAt(u.length - 1) * 53) % 240 }; play({ hato: 'wings', yure: 'quake', sumi: 'squish' }[fx[u]] || 'tape'); }
       return Object.values(seen).filter(f => now - f.t < 1500);
@@ -128,6 +131,9 @@ export default {
         } else drawGame(mt, g, p > 0 && p < 1 ? effects(mt, now) : [], now);
         if (p < 0) { c.setTransform(k, 0, 0, k, 0, 0); drawWord(wx / t.word); }
       }
+      // 不意打ち。おじゃまと重なったら引っこむ
+      if (gag.live && p > 0 && p < 1 && !effects(mt, now).length) { const q = (g - gag.when) / R.UNITS * t.play / Math.min(gag.live.len, t.play * .5); if (q > 0 && q < 1) { boil(now / 1000); once('live', gag.live.se); c.save(); gag.live.draw(c, q, now / 1000, d, gag.p); c.restore(); } }
+      if (gag.after && p >= 1) { const w = outcome(o), k2 = clamp((x - t.intro - t.play) / 160, 0, 1); once('after', 'pop'); boil(now / 1000); d(gag.p[0], 78, 600 - 118 * k2, 1.3, dead || w ? 'win' : 'ok'); at(c, 218, 470, -.06, k2 || .01, () => { fill(c, rect(-86, -30, 172, 60), '#fbfaf5'); brush(c, rect(-86, -30, 172, 60), 5, '#191514', { close: true }); text(c, AFTER[dead || w ? 'ok' : 'ng'][gag.line], 0, 1, 33, '#e8252f'); }); }
       drawHud(mt); drawFuse(p, now); const s = Math.ceil((1 - p) * R.UNITS);
       if (p > 0 && p < 1 && s <= 3) { if (s !== lastTick) { lastTick = s; play('tick'); } if (o.ok === null) text(c, String(s), 326, 520, 54, '#fff', { outline: '#e8252f', ow: 12, rot: .1 }); }
       const ok = p >= 1 ? outcome(o) : o.ok; if (!dead && ok !== lastOk && p > 0) { lastOk = ok; okAt = now; }

@@ -2,7 +2,7 @@
 import { GAMES, gameOf } from '../games/index.js';
 import { canOnline, getOnline, getSolo } from './net.js';
 import { play, hush, unlock, getVolume, setVolume, bgm } from './sound.js';
-import { HUES, boil, scribble, R, at, text } from './ink.js';
+import { HUES, boil, brush, scribble, R, at, text } from './ink.js';
 import { box, heroScene, confetti } from './box.js';
 import { head, choosePhoto, isPic } from './photo.js';
 
@@ -158,8 +158,26 @@ function enter() {
   const go = () => { render(); announce(); };
   const iv = setInterval(go, 100); off.push(() => clearInterval(iv), room.onChange(go));
   let lock; const wake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {}); };
+  const run = lobbyRunner(); off.push(run);
   wake(); document.addEventListener('visibilitychange', wake); off.push(() => { document.removeEventListener('visibilitychange', wake); lock?.release?.(); });
   go();
+}
+// 待っているあいだ、忘れたころにだれかが画面を駆けぬける
+function lobbyRunner() {
+  const cv = document.createElement('canvas'); cv.className = 'runner'; cv.hidden = true; document.body.append(cv); let tm, raf;
+  const next = () => { tm = setTimeout(go, 5000 + Math.random() * 9000); };
+  const go = () => {
+    const ps = room ? people() : []; if (!ps.length || room.data.match || document.hidden || document.querySelector('dialog')) return next();
+    const u = ps[Math.floor(Math.random() * ps.length)][0], dir = Math.random() < .5 ? 1 : -1, trip = Math.random() < .35, dance = !trip && Math.random() < .4, t0 = performance.now(), dpr = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'); cv.hidden = false; const w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; play(trip ? 'boing' : 'pop');
+    const f = ms => {
+      const t = (ms - t0) / 1000, T = dance ? 3.4 : 2.1, k = t / T; if (k > 1 || !room || room.data.match) { cv.hidden = true; return next(); } raf = requestAnimationFrame(f);
+      const m = dance ? (k < .35 ? k / .35 * .5 : k < .7 ? .5 : .5 + (k - .7) / .3 * .5) : k, x = (dir > 0 ? m : 1 - m) * (w + 140) - 70, fall = trip && k > .4 && k < .62; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); boil(t); const y = h - 74 - (fall ? 0 : Math.abs(Math.sin(t * 13)) * 16);
+      if (!fall) for (const q of [-1, 1]) brush(c, [[x + q * 10, y + 34], [x + q * 12 + Math.sin(t * 22 + q * 1.6) * 12, y + 50], [x + q * 12 + Math.sin(t * 22 + q * 1.6) * 21, y + 66]], 6, '#191514');
+      at(c, x, y + (fall ? 26 : 0), fall ? (k - .4) / .22 * Math.PI * 2 * dir : dance && k > .35 && k < .7 ? Math.sin(t * 14) * .4 : 0, .85, () => head(c, who(u), 0, 0, 1, fall ? 'miss' : 'ok'));
+      if (dance && k > .4 && k < .68) text(c, 'まだ〜？', Math.min(w - 60, x + 78), y - 40, 26, '#fff', { outline: '#191514', ow: 8, rot: .1 });
+    }; raf = requestAnimationFrame(f);
+  };
+  next(); return () => { clearTimeout(tm); cancelAnimationFrame(raf); cv.remove(); };
 }
 function confirmQuit() {
   const d = document.createElement('dialog'); d.innerHTML = '<p>対戦をぬけますか？</p><div class="two"><button class="tape white">つづける</button><button class="tape red">ぬける</button></div>';
@@ -210,7 +228,7 @@ function reveal(mt) {
   scene = (c, w, h, t) => {
     const left = mt.at - net.now(), open = Math.max(0, Math.min(1, (1300 - left) / 180)); boil(t); c.fillStyle = '#e58a1f'; c.fillRect(0, 0, w, h); scribble(c, R(-20, -20, w + 40, h + 40), '#d97c12', { gap: 36, w: 18, rot: -.5 });
     text(c, how, w / 2, h * .16, 34, '#fff', { outline: '#191514', ow: 9, rot: -.04 }); box(c, w / 2, h * .66, 1.15, open, open ? '' : '？', open ? 0 : Math.sin(t * 50) * 7);
-    if (open) confetti(c, w, h * .6, t);
+    if (open) { confetti(c, w, h * .6, t); const us = Object.keys(mt.lives), a = (1300 - left) / 1000; us.forEach((u, i) => { const v = (i + .5) / us.length * 2 - 1; head(c, who(u), w / 2 + v * w * .62 * Math.min(1, a * 1.6) + 0, h * .6 - (a * 1500 - a * a * 1350) * h / 760, .62 + .2 * (i % 2), 'win'); }); }
     if (open && !opened) { opened = true; hush(); play('open'); play('tada'); b.textContent = g.title; b.hidden = false; }
   };
   covers();
@@ -221,7 +239,8 @@ function ending(mt) {
     <div class="two"><button class="tape white" id="pickAgain">ゲームを選ぶ</button><button class="tape red" id="again">もう一回</button></div><button class="link" id="out">${solo ? 'タイトルへ' : '部屋を出る'}</button></div></section>`;
   const w1 = who(first); scene = (c, w, h, t) => {
     boil(t); c.fillStyle = '#c9302a'; c.fillRect(0, 0, w, h); scribble(c, R(-20, -20, w + 40, h + 40), '#dd4433', { gap: 40, w: 20, rot: .5 }); confetti(c, w, h, t);
-    const k = Math.min(1, t * 2.4), y = h * .5 + (1 - k) * 160 - Math.abs(Math.sin(t * 5)) * 14; at(c, w / 2, y, Math.sin(t * 5) * .07, h / 260 * 1.1, () => head(c, w1, 0, 0, 1, 'win')); box(c, w / 2, h * 1.03, h / 260 * .72, 1, '', 0);
+    const k = Math.min(1, t * 2.4), y = h * .5 + (1 - k) * 160 - Math.abs(Math.sin(t * 5)) * 14; const rest = rk.slice(1); rest.forEach((r, i) => { const q = (i / Math.max(1, rest.length) + t * .09) % 1; head(c, who(r.uid), q * (w + 80) - 40, h * .62 + Math.sin(q * 9) * 26 - Math.abs(Math.sin(t * 6 + i * 2)) * 24, .5, i % 3 === 1 ? 'miss' : 'ok'); });
+    at(c, w / 2, y, Math.sin(t * 5) * .07, h / 260 * 1.1, () => head(c, w1, 0, 0, 1, 'win')); box(c, w / 2, h * 1.03, h / 260 * .72, 1, '', 0);
     text(c, '優勝！', w / 2, 38, 44, '#ffe34d', { outline: '#191514', ow: 12, rot: -.05 }); text(c, w1.name, w / 2, h - 30, 36, '#fff', { outline: '#191514', ow: 10 });
   };
   bind({ '#again': () => start(mt.game), '#pickAgain': () => room.tx('match', c => c && c.phase !== 'end' ? undefined : null), '#out': leave }); covers();

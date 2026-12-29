@@ -68,3 +68,13 @@ for (const g of MICROS) test(`${g.id}: 速くなってもクリアできる／�
   const idle = []; for (let s = 0; s < 200; s++) idle.push(play(g, 13, s)); const w = idle.filter(Boolean).length / 200;
   if (g.id === 'osuna') assert.ok(w > .5 && w < .8); else assert.ok(w < .1, '放置で成功してはいけない: ' + w);
 });
+import { plan } from '../games/ikinokori/cameo.js';
+test('友だちの乱入：全員の画面で同じになり、出たり出なかったりして、全員に出番がある', () => {
+  const folks = ['a', 'b', 'c', 'd'].map(u => ({ u, name: u, pic: null })), count = {}, seen = { live: 0, rest: 0, inside: 0, none: 0 };
+  for (let s = 0; s < 200; s++) for (let n = 1; n <= 10; n++) {
+    const p = plan({ seed: s * 7919, n }, folks), q = plan({ seed: s * 7919, n }, folks);
+    assert.deepEqual([p.p[0].u, p.live, p.rest, p.when, p.inside], [q.p[0].u, q.live, q.rest, q.when, q.inside]);
+    count[p.p[0].u] = (count[p.p[0].u] || 0) + 1; for (const k of ['live', 'rest', 'inside']) seen[k] += !!p[k]; seen.none += !p.live && !p.rest && !p.inside; assert.ok(p.when + 1.5 < 5);
+  }
+  console.log(count, seen); assert.equal(Object.keys(count).length, 4); for (const u in count) assert.ok(count[u] > 350); for (const k in seen) assert.ok(seen[k] > 200, k);
+});
