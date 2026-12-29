@@ -4,7 +4,7 @@ import { canOnline, getOnline, getSolo } from './net.js';
 import { play, hush, unlock, getVolume, setVolume, bgm } from './sound.js';
 import { HUES, boil, brush, scribble, R, at, text } from './ink.js';
 import { box, heroScene, confetti } from './box.js';
-import { head, choosePhoto, isPic } from './photo.js';
+import { head, pickFiles, crop, isPic } from './photo.js';
 
 const app = document.getElementById('app'), $ = s => app.querySelector(s);
 const CPU = ['ポンた', 'おモチ', 'カニ江', 'ジロー', 'ミケ子', 'ゴン太', 'ハナ丸'];
@@ -28,7 +28,8 @@ function screen(html, on = {}) {
 }
 const bind = on => { for (const s in on) app.querySelectorAll(s).forEach(b => { b.onclick = e => { play('tap'); on[s](b, e); }; }); };
 // 画面の中の絵。data-cover=ゲームの見本  data-head=参加者の顔  data-scene=大きな絵
-let scene = null;
+let scene = null, albumMemo = ['', []];
+const getAlbumCached = () => { const s = store.get('album', '[]'); if (albumMemo[0] !== s) albumMemo = [s, getAlbum()]; return albumMemo[1]; };
 const me = () => ({ i: +store.get('faceNo', 0) || 0, pic: myPic(), name: store.get('name', '') });
 const myPic = () => { const p = store.get('pic', ''); return isPic(p) ? p : null; };
 function covers() {
@@ -40,7 +41,7 @@ function covers() {
       const c = cv.getContext('2d');
       if (cv.dataset.cover) { const k = cv.width / 360; c.setTransform(k, 0, 0, k, 0, -(560 * k - cv.height) * .62); gameOf(cv.dataset.cover).cover(c, ms / 1000); continue; }
       c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
-      if (cv.dataset.head) { boil(ms / 1000); const u = cv.dataset.head; head(c, u === 'ME' ? me() : who(u), w / 2, h / 2 + 2, w / 128, cv.dataset.mood || 'ok'); } else scene?.(c, w, h, (ms - t0) / 1000);
+      if (cv.dataset.head) { boil(ms / 1000); const u = cv.dataset.head; head(c, u === 'ME' ? me() : /^A\d+$/.test(u) ? { i: 0, ...getAlbumCached()[+u.slice(1)] } : who(u), w / 2, h / 2 + 2, w / 128, cv.dataset.mood || 'ok'); } else scene?.(c, w, h, (ms - t0) / 1000);
     }
   };
   anim = requestAnimationFrame(loop);
@@ -50,10 +51,26 @@ function covers() {
 function title() {
   history.replaceState(null, '', location.pathname + location.search);
   scene = heroScene; screen(`<section class="title"><canvas class="hero" data-scene></canvas><div class="front"><h1>みんなの<br>ゲーム箱</h1>
-    <nav><button class="tape red" id="solo">ひとりで遊ぶ<small>コンピュータ戦</small></button><button class="tape blue" id="multi">マルチプレイ<small>みんなのスマホで対戦</small></button><button class="tape white" id="conf">設定</button></nav></div></section>`,
-  { '#solo': soloSetup, '#multi': multi, '#conf': settings });
+    <nav><button class="tape red" id="solo">ひとりで遊ぶ<small>コンピュータ戦</small></button><button class="tape blue" id="multi">マルチプレイ<small>みんなのスマホで対戦</small></button><div class="pair"><button class="tape white" id="alb">友だちの顔</button><button class="tape white" id="conf">設定</button></div></nav></div></section>`,
+  { '#solo': soloSetup, '#multi': multi, '#conf': settings, '#alb': () => album(title) });
 }
 const top = (t, id = 'back') => `<header class="top"><button class="back" id="${id}" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2>${t}</h2></header>`;
+
+/* ---- 友だちの顔（この端末にだけ保存。遊ぶときに部屋へ送る） ---- */
+const ALBUM = 12;
+const getAlbum = () => { try { return JSON.parse(store.get('album', '[]')).filter(p => isPic(p.pic) && p.name).slice(0, ALBUM); } catch { return []; } };
+const packAlbum = (skip = 0) => Object.fromEntries(getAlbum().slice(skip).map((p, i) => ['p' + i, { name: p.name, pic: p.pic }]));
+// 部屋に届いている乱入メンバー。全員の画面で同じ並びになる
+const castOf = () => Object.keys(room?.data.cast || {}).sort().flatMap(u => Object.keys(room.data.cast[u]).sort().map((k, i) => ({ u: 'cast' + u + k, i: i % 12, name: room.data.cast[u][k].name, pic: room.data.cast[u][k].pic }))).filter(p => isPic(p.pic)).slice(0, 24);
+function album(back) {
+  const a = getAlbum(), again = () => album(back), save = v => { try { localStorage.album = JSON.stringify(v); } catch { toast('この端末に保存できませんでした'); } };
+  screen(`<section class="page">${top('友だちの顔')}<p>何枚かまとめて選べます。登録した顔が、対戦中にとつぜん乱入します。CPU戦では対戦相手にもなります。</p>
+    ${a.length ? `<ul class="members album">${a.map((p, i) => `<li><canvas data-head="A${i}"></canvas>${esc(p.name)}<button data-del="${i}" aria-label="${esc(p.name)}を消す">消す</button></li>`).join('')}</ul>` : ''}
+    <button class="tape red" id="add" ${a.length >= ALBUM ? 'disabled' : ''}>${a.length >= ALBUM ? '12人まで登録できます' : '写真を選ぶ'}</button>
+    <div class="paper"><p class="note">本人がOKした写真だけを使ってください。写真はこの端末に保存され、マルチプレイでは同じ部屋の人にだけ届きます。部屋を出ると部屋から消えます。</p></div></section>`,
+  { '#back': back, '[data-del]': b => { save(a.filter((_, i) => i !== +b.dataset.del)); again(); },
+    '#add': async () => { let bad = 0; for (const f of (await pickFiles(true)).slice(0, ALBUM - a.length)) { const r = await crop(f, true); if (r === undefined) bad++; if (r) { a.push(r); save(a); } } again(); if (bad) toast(`${bad}枚は読み込めませんでした`); } });
+}
 
 function settings() {
   const row = (k, l) => `<label class="vol"><b>${l}</b><output id="o-${k}">${Math.round(getVolume(k) * 100)}</output><input type="range" id="v-${k}" min="0" max="100" step="5" value="${Math.round(getVolume(k) * 100)}"></label>`;
@@ -72,7 +89,8 @@ function soloSetup() {
         '#go': async () => {
           store.set('cpuN', n); store.set('cpuS', s); solo = true; net = getSolo(); room = await net.open('SOLO');
           await room.set('players/me', { name: store.get('name', 'あなた') || 'あなた', joined: 0, on: true, ...(myPic() ? { pic: myPic() } : {}) });
-          for (let i = 0; i < n; i++) await room.set('players/cpu' + i, { name: CPU[i], joined: i + 1, on: true, skill: SKILL[s][1] + (i % 3 - 1) * .04 });
+          const al = getAlbum(); await room.set('cast/me', al.length > n ? packAlbum(n) : null);
+          for (let i = 0; i < n; i++) await room.set('players/cpu' + i, { name: al[i]?.name ?? CPU[i], ...(al[i] ? { pic: al[i].pic } : {}), joined: i + 1, on: true, skill: SKILL[s][1] + (i % 3 - 1) * .04 });
           enter();
         } });
   };
@@ -83,7 +101,7 @@ function soloSetup() {
 async function connect() { try { net = await getOnline(); solo = false; return true; } catch (e) { console.error(e); toast('つながりませんでした。電波を確認してもう一度どうぞ'); return false; } }
 const nameField = () => `<div class="who"><button class="mug" id="mug" aria-label="顔写真を選ぶ"><canvas data-head="ME"></canvas></button><label class="field"><b>なまえ</b><input id="name" maxlength="8" autocomplete="nickname" value="${esc(store.get('name', ''))}" placeholder="8文字まで"></label></div><div class="mugs"><button id="mug2">${myPic() ? '写真を変える' : '自分の顔写真を使う'}</button>${myPic() ? '<button id="mugx">写真を消す</button>' : ''}</div><p class="note">写真は、同じ部屋で遊ぶ人にだけ見えます。部屋を出ると部屋から消えます。</p>`;
 function bindFace(redraw) {
-  const pick = async () => { const p = await choosePhoto(); if (p === undefined) return toast('その写真は使えませんでした。別の写真を選んでください'); if (!p) return; keep(); store.set('pic', p); redraw(); };
+  const pick = async () => { const [f] = await pickFiles(); if (!f) return; const r = await crop(f), p = r && r.pic; if (r === null) return; if (p === undefined) return toast('その写真は使えませんでした。別の写真を選んでください'); if (!p) return; keep(); store.set('pic', p); redraw(); };
   const keep = () => { const n = $('#name')?.value.trim().slice(0, 8); if (n) store.set('name', n); };
   bind({ '#mug': pick, '#mug2': pick, '#mugx': () => { keep(); store.set('pic', ''); redraw(); } });
 }
@@ -133,6 +151,7 @@ const p = { name: store.get('name', 'だれか'), joined: room.data.players?.[ne
     if (!pic) await room.set('players/' + net.uid, p);
     else try { await room.set('players/' + net.uid, { ...p, pic }); room.pic = pic; } catch (e) { await room.set('players/' + net.uid, p); toast('写真は送れませんでした（Firebaseのルールが古いようです）'); }
     if (info) await room.set('info', info);
+    if (getAlbum().length) try { const cast = packAlbum(); await room.set('cast/' + net.uid, cast); room.cast = cast; } catch (e) { toast('友だちの顔は送れませんでした（Firebaseのルールが古いようです）'); }
   } catch (e) { console.error(e); toast('部屋に入れませんでした'); return multi(); }
   history.replaceState(null, '', '#' + code); enter();
 }
@@ -148,10 +167,10 @@ function enter() {
   screen('<section class="page" id="room"></section>'); let sig = '', beat = 0;
   const render = () => {
     if (!room) return; const mt = room.data.match;
-    if (!mt) { const s = 'lobby' + JSON.stringify([people().map(([u, p]) => [u, p.name, p.pic?.length]), room.data.mode, room.data.pick, room.data.votes, room.data.info]); if (s !== sig) { sig = s; lobby(); } }
+    if (!mt) { const s = 'lobby' + JSON.stringify([castOf().length, people().map(([u, p]) => [u, p.name, p.pic?.length]), room.data.mode, room.data.pick, room.data.votes, room.data.info]); if (s !== sig) { sig = s; lobby(); } }
     else if (mt.phase === 'end') { const s = 'end' + mt.id + (net.now() < mt.at - 200); if (s !== sig) { sig = s; ending(mt); } }
     else if (net.now() < mt.at && mt.n === 1) { if (sig !== 'rev' + mt.id) { sig = 'rev' + mt.id; reveal(mt); } }
-    else if (sig !== 'play' + mt.id) { sig = 'play' + mt.id; cancelAnimationFrame(anim); unmount?.(); app.innerHTML = '<div id="play"></div><button class="quit" id="quit">ぬける</button>'; unmount = gameOf(mt.game).mount($('#play'), { net, room, uid: net.uid, solo, who }); bind({ '#quit': confirmQuit }); }
+    else if (sig !== 'play' + mt.id) { sig = 'play' + mt.id; cancelAnimationFrame(anim); unmount?.(); app.innerHTML = '<div id="play"></div><button class="quit" id="quit">ぬける</button>'; unmount = gameOf(mt.game).mount($('#play'), { net, room, uid: net.uid, solo, who, cast: castOf }); bind({ '#quit': confirmQuit }); }
   };
   // いちばん先に入った人が、部屋一覧の表示を更新し続ける
   const announce = () => { if (!room || solo || !room.data.info?.open || people()[0]?.[0] !== net.uid) return; const n = people().length, playing = room.data.match?.phase === 'play', k = n + '/' + playing; if (k === announce.k && Date.now() - beat < 20000) return; announce.k = k; beat = Date.now(); Promise.resolve(net.announce(room.code, { title: room.data.info.title, n, playing })).catch(() => {}); };
@@ -168,12 +187,12 @@ function lobbyRunner() {
   const next = () => { tm = setTimeout(go, 5000 + Math.random() * 9000); };
   const go = () => {
     const ps = room ? people() : []; if (!ps.length || room.data.match || document.hidden || document.querySelector('dialog')) return next();
-    const u = ps[Math.floor(Math.random() * ps.length)][0], dir = Math.random() < .5 ? 1 : -1, trip = Math.random() < .35, dance = !trip && Math.random() < .4, t0 = performance.now(), dpr = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'); cv.hidden = false; const w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; play(trip ? 'boing' : 'pop');
+    const cs = castOf(), pk = Math.floor(Math.random() * (ps.length + cs.length)), u = pk < ps.length ? who(ps[pk][0]) : cs[pk - ps.length], dir = Math.random() < .5 ? 1 : -1, trip = Math.random() < .35, dance = !trip && Math.random() < .4, t0 = performance.now(), dpr = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'); cv.hidden = false; const w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; play(trip ? 'boing' : 'pop');
     const f = ms => {
       const t = (ms - t0) / 1000, T = dance ? 3.4 : 2.1, k = t / T; if (k > 1 || !room || room.data.match) { cv.hidden = true; return next(); } raf = requestAnimationFrame(f);
       const m = dance ? (k < .35 ? k / .35 * .5 : k < .7 ? .5 : .5 + (k - .7) / .3 * .5) : k, x = (dir > 0 ? m : 1 - m) * (w + 140) - 70, fall = trip && k > .4 && k < .62; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); boil(t); const y = h - 74 - (fall ? 0 : Math.abs(Math.sin(t * 13)) * 16);
       if (!fall) for (const q of [-1, 1]) brush(c, [[x + q * 10, y + 34], [x + q * 12 + Math.sin(t * 22 + q * 1.6) * 12, y + 50], [x + q * 12 + Math.sin(t * 22 + q * 1.6) * 21, y + 66]], 6, '#191514');
-      at(c, x, y + (fall ? 26 : 0), fall ? (k - .4) / .22 * Math.PI * 2 * dir : dance && k > .35 && k < .7 ? Math.sin(t * 14) * .4 : 0, .85, () => head(c, who(u), 0, 0, 1, fall ? 'miss' : 'ok'));
+      at(c, x, y + (fall ? 26 : 0), fall ? (k - .4) / .22 * Math.PI * 2 * dir : dance && k > .35 && k < .7 ? Math.sin(t * 14) * .4 : 0, .85, () => head(c, u, 0, 0, 1, fall ? 'miss' : 'ok'));
       if (dance && k > .4 && k < .68) text(c, 'まだ〜？', Math.min(w - 60, x + 78), y - 40, 26, '#fff', { outline: '#191514', ow: 8, rot: .1 });
     }; raf = requestAnimationFrame(f);
   };
@@ -194,6 +213,7 @@ function lobby() {
   app.innerHTML = `<section class="page room">${top(solo ? 'ゲーム選択' : esc(room.data.info?.title || '部屋'), 'out')}
     ${solo ? '' : `<div class="paper invite"><div id="qr"></div><div><b class="codeBig">${room.code}</b><button class="tape white" id="share">友だちを呼ぶ</button></div></div>`}
     <ul class="members">${ps.map(([u, p]) => `<li><canvas data-head="${esc(u)}"></canvas>${esc(p.name)}${u === net.uid && !solo ? '' : ''}</li>`).join('')}</ul>
+    ${castOf().length ? `<p class="note">乱入メンバー：${castOf().map(p => esc(p.name)).join('、')}</p>` : ''}
     <h3>ゲームの決めかた</h3>${seg('mode', modes, mode)}<p class="note">${say}</p>
     <ul class="shelf">${GAMES.map(g => { const v = mode === 'vote' ? votesOf(g.id) : []; return `<li><button data-game="${g.id}" class="slip" aria-pressed="${mode !== 'random' && mine === g.id}" ${mode === 'random' ? 'disabled' : ''}><canvas data-cover="${g.id}"></canvas><span><b>${g.title}</b><small>${g.tag}</small><em>${v.map(([u]) => `<canvas data-head="${esc(u)}" aria-label="${esc(who(u).name)}"></canvas>`).join('')}</em></span></button></li>`; }).join('')}</ul>
     <button class="tape red start" id="start" ${ready ? '' : 'disabled'}>${ps.length < 2 ? 'あと1人でスタートできます' : 'スタート！'}</button></section>`;

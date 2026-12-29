@@ -22,4 +22,19 @@ with sync_playwright() as pw:
     a.wait_for_selector('.game'); a.wait_for_timeout(900); a.screenshot(path=OUT + '/23inter.png')
     a.evaluate("""async () => { const { MICROS } = await import('/games/ikinokori/micro.js'); const im = new Image(); im.src = localStorage.pic; await im.decode(); document.body.innerHTML = '';
       for (const [id, t] of [['tomero', 0], ['fuke', 0]]) { const o = MICROS.find(m => m.id === id).make({ r: Math.random, lv: 0, real: 5 }); o.friend = im; const v = document.createElement('canvas'); v.width = 360; v.height = 560; v.style = 'width:50%;float:left'; document.body.append(v); if (id === 'fuke') for (let y = 130; y < 420; y += 40) { o.down(60, y); o.move(300, y); } o.draw(v.getContext('2d'), id === 'tomero' ? o.pop + o.air / 2 : 1); } }""")
-    a.screenshot(path=OUT + '/24micro.png'); print(errs); assert not errs; print('OK')
+    a.screenshot(path=OUT + '/24micro.png')
+    # 友だちの顔：まとめて登録 → CPU戦の相手と乱入、部屋の相手にも届く
+    for p in ps: p.close()
+    q = c.new_page(); q.on('pageerror', lambda e: errs.append(str(e))); q.goto('http://localhost:8123/?net=local'); q.click('#alb')
+    with q.expect_file_chooser() as f: q.click('#add')
+    f.value.set_files([{'name': f'{i}.jpg', 'mimeType': 'image/jpeg', 'buffer': dummy(col)} for i, col in enumerate([(200, 80, 80), (80, 200, 120), (150, 90, 210)])])
+    for n in ('ゆうき', 'だいち', 'そら'):
+        q.wait_for_selector('.crop'); q.click('.crop .red'); assert q.locator('.crop').count() == 1  # よび名なしでは進まない
+        q.fill('#cname', n); q.click('.crop .red'); q.wait_for_timeout(250)
+    q.wait_for_function("() => document.querySelectorAll('.album li').length === 3"); q.wait_for_timeout(400); q.screenshot(path=OUT + '/25album.png')
+    q.click('[data-del="2"]'); assert q.locator('.album li').count() == 2; q.click('#back')
+    q.click('#solo'); q.click('[data-n="1"]'); q.click('#go'); q.wait_for_timeout(400); assert 'ゆうき' in q.inner_text('.members') and 'だいち' in q.inner_text('.room'); q.screenshot(path=OUT + '/26solo.png'); q.click('#out')
+    q.click('#multi'); q.click('#make'); q.click('#go'); q.wait_for_selector('.codeBig'); code = q.inner_text('.codeBig')
+    r = c.new_page(); r.on('pageerror', lambda e: errs.append(str(e))); r.goto('http://localhost:8123/?net=local#' + code); r.wait_for_selector('.codeBig'); r.wait_for_function("() => document.querySelector('.room').innerText.includes('ゆうき')")
+    q.bring_to_front(); q.click('#out'); q.wait_for_selector('#make'); d = r.evaluate("k => JSON.parse(localStorage[k])", 'bako:' + code); assert len(d['cast']) == 1 and len(d['players']) == 1, '出た人の写真が残っている'
+    print(errs); assert not errs; print('OK')

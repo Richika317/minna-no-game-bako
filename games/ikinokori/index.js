@@ -25,7 +25,7 @@ export default {
     run(s, Math.min(4.9, (t % 2.4) * 1.5)); s.draw(c, s.clock);
   },
 
-  mount(root, { net, room, uid, solo, who }) {
+  mount(root, { net, room, uid, solo, who, cast = () => [] }) {
     root.innerHTML = '<div class="iki"><canvas class="hud"></canvas><div class="stage"><canvas class="game"></canvas></div><canvas class="fuse"></canvas><div class="ojama" hidden></div></div>';
     const $ = s => root.querySelector(s), cv = $('.game'), c = cv.getContext('2d'), hud = $('.hud'), fuse = $('.fuse'), oj = $('.ojama'), hc = hud.getContext('2d'), fc = fuse.getContext('2d');
     let raf, key = '', o = null, sent = false, settling = 0, lastOk = null, okAt = 0, lastTick = 0, seen = {}, sentOj = false, dead = false, cue = '', gag = null, rung = {};
@@ -81,7 +81,7 @@ export default {
     }
 
     function newRound(mt) {
-      hush(); o = makeMicro(mt); o.se = n => play(n); sent = false; lastOk = null; seen = {}; sentOj = false; lastTick = 0; cue = ''; rung = {}; gag = plan(mt, Object.keys(mt.lives).map(u => ({ ...who(u), u })));
+      hush(); o = makeMicro(mt); o.se = n => play(n); sent = false; lastOk = null; seen = {}; sentOj = false; lastTick = 0; cue = ''; rung = {}; gag = plan(mt, [...Object.keys(mt.lives).map(u => ({ ...who(u), u })), ...cast()]);
       if (gag.inside) o.pal = (g, x, y, s, mood) => head(g, gag.p[0], x, y, s, mood);
       dead = !(mt.lives[uid] > 0); oj.hidden = !dead || solo; paintOj(); bgm(R.speedOf(mt.n));
       const missed = Object.keys(mt.miss || {}), outs = missed.filter(u => !mt.lives[u]); play(outs.length || mt.sudden ? 'out' : missed.includes(uid) ? 'ng' : mt.n === 1 ? 'start' : 'ok');

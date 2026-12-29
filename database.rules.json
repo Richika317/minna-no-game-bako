@@ -32,6 +32,17 @@
             "$other": { ".validate": false }
           }
         },
+        "cast": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('rooms/' + $code + '/players/' + auth.uid).exists())",
+            "$n": {
+              ".validate": "$n.matches(/^p([0-9]|1[01])$/) && newData.hasChildren(['name', 'pic'])",
+              "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 8" },
+              "pic": { ".validate": "newData.isString() && newData.val().length <= 16000 && newData.val().beginsWith('data:image/jpeg;base64,')" },
+              "$other": { ".validate": false }
+            }
+          }
+        },
         "info": {
           ".write": "auth != null && !data.exists() && root.child('rooms/' + $code + '/players/' + auth.uid).exists()",
           ".validate": "newData.hasChildren(['title', 'open'])",

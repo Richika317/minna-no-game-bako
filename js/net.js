@@ -41,7 +41,7 @@ function localNet(shared) {
         onChange(f) { subs.add(f); return () => subs.delete(f); },
         set: async (path, val) => alone(() => { const d = load(); put(d, path, val); save(d); }),
         tx: async (path, fn) => alone(() => { const d = load(), r = fn(dig(d, path) ?? null); if (r === undefined) return; put(d, path, r); save(d); }),
-        async leave() { subs.clear(); await this.set('players/' + uid, null); ch?.close(); },
+        async leave() { subs.clear(); await this.set('cast/' + uid, null); await this.set('players/' + uid, null); ch?.close(); },
       };
       room.data = load();
       if (ch) ch.onmessage = e => { if ((e.data._v || 0) < (room.data._v || 0)) return; room.data = e.data; subs.forEach(f => f()); };
@@ -71,7 +71,7 @@ async function firebaseNet() {
     async exists(code) { return (await D.get(at(code, 'created'))).exists(); },
     async open(code) {
       const subs = new Set(), offs = [];
-      const me = at(code, 'players/' + user.uid);
+      const me = at(code, 'players/' + user.uid), cast = at(code, 'cast/' + user.uid);
       const room = {
         code, data: {},
         onChange(f) { subs.add(f); return () => subs.delete(f); },
@@ -79,7 +79,7 @@ async function firebaseNet() {
         tx: (p, fn) => D.runTransaction(at(code, p), fn, { applyLocally: false }),
         async leave() {
           offs.forEach(f => f()); subs.clear();
-          await D.onDisconnect(me).cancel();
+          await D.onDisconnect(me).cancel(); await D.onDisconnect(cast).cancel(); await D.remove(cast);
           await D.remove(me);
         },
       };
@@ -90,8 +90,8 @@ async function firebaseNet() {
       // 切れたら on:false、つながり直したら on:true
       offs.push(D.onValue(D.ref(db, '.info/connected'), async s => {
         if (!s.val()) return;
-        await D.onDisconnect(me).update({ on: false, pic: null }); // 切れたら写真はすぐ消す
-        if (room.data.players?.[user.uid]) D.update(me, { on: true, ...(room.pic ? { pic: room.pic } : {}) }).catch(() => {});
+        await D.onDisconnect(me).update({ on: false, pic: null }); await D.onDisconnect(cast).remove(); // 切れたら写真はすぐ消す
+        if (room.data.players?.[user.uid]) D.update(me, { on: true, ...(room.pic ? { pic: room.pic } : {}) }).then(() => room.cast && D.set(cast, room.cast)).catch(() => {});
       }));
       return room;
     },

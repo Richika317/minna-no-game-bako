@@ -14,6 +14,12 @@ export const LIVE = {
   顔の雨: { len: 1200, se: 'pop', draw(c, s, t, d, p) { for (let i = 0; i < 12; i++) d(p[i % p.length], 18 + i * 30 + hash(i) * 10, -40 + (s * 1.25 - hash(i + 4) * .3) * 640, .24); } },
   ジェット: { len: 750, se: 'throw', draw(c, s, t, d, p) { const x = 430 - s * 560, y = 84 + p.z * 40; for (let i = 0; i < 4; i++) fill(c, E(x + 50 + i * 24, y + Math.sin(t * 40 + i) * 6, 17 - i * 3, 11 - i * 2), i % 2 ? '#ffe34d' : '#ff7a1a'); at(c, x, y, -.5, 1, () => d(p[0], 0, 0, .7, 'win')); } },
 };
+// 写真は使わず、だれでもない落書きキャラだけが飛ぶ
+LIVE.お尻ブースト = { len: 1900, se: 'burp', draw(c, s, t) {
+  const x = -90 + s * 560, y = 92 + Math.sin(t * 9) * 16 - s * 26; for (let i = 0; i < 7; i++) fill(c, E(x - 62 - i * 23, y + 6 + Math.sin(t * 30 + i) * (4 + i * 2), 13 + i * 4, 9 + i * 3), ['#fff', '#ffe34d', '#ff9a2a', '#ff7a1a', '#d9d2c6', '#c9c2b6', '#b9b2a6'][i]);
+  at(c, x, y, -.12 + Math.sin(t * 20) * .05, 1, () => { for (const q of [-1, 1]) brush(c, [[-26, 6], [-44, 12 + q * 15], [-62, 4 + q * 25]], 9, K); fill(c, [[-46, -16], [-20, -24], [30, -18], [44, 2], [30, 20], [-20, 22], [-46, 14]], '#f4f0e4'); brush(c, [[-46, -16], [-20, -24], [30, -18], [44, 2], [30, 20], [-20, 22], [-46, 14]], 5, K, { close: true }); fill(c, [[-52, -14], [-34, -24], [-16, -22], [-14, 20], [-34, 24], [-52, 14]], '#e8252f'); brush(c, [[-52, 0], [-38, 1]], 4, K); brush(c, [[34, 4], [62, 2], [92, -6]], 9, K); fill(c, E(50, -14, 24, 22), '#ffd9a8'); brush(c, E(50, -14, 24, 22), 5, K, { close: true }); for (const q of [42, 60]) brush(c, [[q - 5, -18], [q + 5, -18]], 4, K); brush(c, [[46, -3], [60, -5]], 4, K); brush(c, [[40, -34], [34, -46], [46, -44]], 4, K); });
+  if (s > .15 && s < .75) text(c, 'ブボボボ', x - 78, y - 40, 24, '#fff', { outline: K, ow: 7, rot: -.12 });
+} };
 export const REST = { // 幕間
   びっくり箱: { se: 'boing', at: .28, box: true, draw(c, s, t, d, p) { const y = 415 - 125 * ease(s * 5) - Math.sin(s * 40) * 22 * (1 - s), pts = []; for (let i = 0; i <= 12; i++) pts.push([180 + (i % 2 ? 19 : -19), 430 + (y + 40 - 430) * i / 12]); brush(c, pts, 6, '#6f7d88', { taper: .1 }); d(p[0], 180 + Math.sin(s * 30) * 9 * (1 - s), y, 1.5, 'win'); text(c, 'バァ！', 292, y - 46, 42, '#ffe34d', { outline: K, ow: 11, rot: .15 }); } },
   全員おなじ顔: { se: 'laugh', at: .3, same: true, draw(c, s, t, d, p) { if (s < .75) text(c, `全員${p[0].name}`, 180, 402, 34, '#fff', { outline: K, ow: 9, rot: -.05 }); } },
