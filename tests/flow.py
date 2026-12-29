@@ -22,9 +22,9 @@ with sync_playwright() as pw:
         p = page(ctx); p.click('#multi'); p.fill('#name', n); p.wait_for_selector('[data-code]', timeout=5000)
         if n == 'はなこ': p.screenshot(path=f'{OUT}/10list.png')
         p.click(f'[data-code={code}]'); p.wait_for_selector('.codeBig'); ps.append(p)
-    a.wait_for_timeout(300); assert a.locator('.members li').count() == 3
+    a.wait_for_function("() => document.querySelectorAll('.members li').length === 3", timeout=8000)
     for p in ps[:2]: p.click('[data-game]')
-    a.wait_for_timeout(300); assert a.locator('.shelf em i').count() == 2; a.bring_to_front(); a.screenshot(path=f'{OUT}/11lobby.png', full_page=True)
+    a.wait_for_function("() => document.querySelectorAll('.slip em canvas').length === 2", timeout=8000); a.bring_to_front(); a.screenshot(path=f'{OUT}/11lobby.png', full_page=True)
     ps[1].click('#start')
     get = "() => { const r = JSON.parse(localStorage['bako:%s']); return r.match }" % code
     a.wait_for_function("k => JSON.parse(localStorage[k]).match", arg='bako:' + code)
@@ -36,9 +36,9 @@ with sync_playwright() as pw:
     a.wait_for_function("(k) => JSON.parse(localStorage[k]).match.n === 5", arg='bako:' + code, timeout=90000)
     m = a.evaluate(get); print(m['lives']); assert m['lives'][me[1]] == 0 and m['lives'][me[0]] == 4 and m['lives'][me[2]] == 4
     a.wait_for_timeout(700); a.screenshot(path=f'{OUT}/12out.png')
-    ps[1].bring_to_front(); ps[1].wait_for_selector('.ojama'); ps[1].wait_for_function("() => document.querySelector('.inter').hidden && document.querySelector('.word').hidden"); ps[1].screenshot(path=f'{OUT}/13spect.png')
+    ps[1].bring_to_front(); ps[1].wait_for_selector('.ojama'); ps[1].wait_for_function("() => document.querySelector('.game').dataset.phase === 'play'"); ps[1].screenshot(path=f'{OUT}/13spect.png')
     ps[1].locator('.ojama button').nth(0).click(); a.bring_to_front(); a.wait_for_timeout(450); a.screenshot(path=f'{OUT}/14ojama.png')
     ps[2].close()  # 途中で接続が切れた人は、時間切れのミスが4回で脱落する
-    a.wait_for_selector('.end', timeout=90000); a.wait_for_timeout(500); a.screenshot(path=f'{OUT}/15end.png'); assert a.inner_text('.end h1') == 'たろう'
+    a.wait_for_selector('.end', timeout=90000); a.wait_for_timeout(500); a.screenshot(path=f'{OUT}/15end.png'); assert a.inner_text('.end li:first-child b') == 'たろう'
     a.click('#pickAgain'); a.wait_for_selector('.codeBig'); ps[1].wait_for_selector('.codeBig')
     print('errors', errs); assert not errs; b.close(); print('OK')

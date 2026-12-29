@@ -70,7 +70,7 @@ async function firebaseNet() {
     async exists(code) { return (await D.get(at(code, 'created'))).exists(); },
     async open(code) {
       const subs = new Set(), offs = [];
-      const me = at(code, 'players/' + user.uid + '/on');
+      const me = at(code, 'players/' + user.uid);
       const room = {
         code, data: {},
         onChange(f) { subs.add(f); return () => subs.delete(f); },
@@ -79,7 +79,7 @@ async function firebaseNet() {
         async leave() {
           offs.forEach(f => f()); subs.clear();
           await D.onDisconnect(me).cancel();
-          await D.remove(at(code, 'players/' + user.uid));
+          await D.remove(me);
         },
       };
       if (!(await this.exists(code))) await D.set(at(code, 'created'), D.serverTimestamp());
@@ -89,8 +89,8 @@ async function firebaseNet() {
       // 切れたら on:false、つながり直したら on:true
       offs.push(D.onValue(D.ref(db, '.info/connected'), async s => {
         if (!s.val()) return;
-        await D.onDisconnect(me).set(false);
-        if (room.data.players?.[user.uid]) D.set(me, true);
+        await D.onDisconnect(me).update({ on: false, pic: null }); // 切れたら写真はすぐ消す
+        if (room.data.players?.[user.uid]) D.update(me, { on: true, ...(room.pic ? { pic: room.pic } : {}) }).catch(() => {});
       }));
       return room;
     },

@@ -5,6 +5,7 @@
 - **ひとりで遊ぶ**：コンピュータ戦（1〜7人、強さ3段階）
 - **マルチプレイ**：部屋一覧から入る、または部屋を立てる（最大12人）。リンク、QRコード、部屋番号でも参加できます
 - **ゲームの決めかた**：投票（同数なら抽選）、ランダム、最初に選ぶ
+- **顔写真**：マルチプレイの名前の横から選べます。端末の中で小さく切り抜き、部屋のデータとして送ります。リポジトリには入りません。部屋を出るか接続が切れると、部屋から消えます
 - **設定**：BGMと効果音の音量
 
 ## ゲーム
@@ -30,7 +31,7 @@ python3 -m http.server 8123
 - http://localhost:8123/ … 通常
 - http://localhost:8123/?net=local … Firebaseなしで、同じブラウザのタブどうしで対戦（確認用）
 
-テスト：`node --test`（進行と全ミニゲームの自動プレイ）、`python3 tests/flow.py`（画面の通し。Playwrightが必要）
+テスト：`node --test`（進行と全ミニゲームの自動プレイ）、`python3 tests/flow.py`・`touch.py`・`photo.py`（画面の通し。Playwrightが必要）
 
 ## ゲームを足す
 
@@ -48,4 +49,4 @@ python3 -m http.server 8123
 
 判定は各自の端末で行うため、改造による不正は防げません。知り合いどうしで遊ぶ想定です。
 
-`vendor/qrcode.js` は QR Code Generator for JavaScript（Kazuhiko Arase、MIT License）です。
+効果音はすべてCC0の素材です（一覧は [audio/CREDITS.md](audio/CREDITS.md)）。`vendor/qrcode.js` は QR Code Generator for JavaScript（Kazuhiko Arase、MIT License）です。

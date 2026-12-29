@@ -1,10 +1,12 @@
 // タイトル、マルチプレイ（部屋一覧・部屋づくり）、待合室、ゲーム選択、結果。どのゲームにも共通の部分。
 import { GAMES, gameOf } from '../games/index.js';
 import { canOnline, getOnline, getSolo } from './net.js';
-import { sfx, unlock, getVolume, setVolume, bgm } from './sound.js';
+import { play, hush, unlock, getVolume, setVolume, bgm } from './sound.js';
+import { HUES, boil, scribble, R, at, text } from './ink.js';
+import { box, heroScene, confetti } from './box.js';
+import { head, choosePhoto, isPic } from './photo.js';
 
 const app = document.getElementById('app'), $ = s => app.querySelector(s);
-const COLORS = ['#ff4b3a', '#2aa7ff', '#35c26b', '#ff9ec4', '#8a5cf0', '#ff9f43', '#22b8a6', '#c8762b', '#e14fb0', '#5b6ee0', '#9bbf2d', '#8fa3bf'];
 const CPU = ['ポンた', 'おモチ', 'カニ江', 'ジロー', 'ミケ子', 'ゴン太', 'ハナ丸'];
 const SKILL = [['よわい', .7], ['ふつう', .84], ['つよい', .94]], MODES = [['vote', '投票'], ['random', 'ランダム'], ['pick', '最初に選ぶ']];
 const REVEAL = 2600, MAX = 12;
@@ -24,32 +26,40 @@ function screen(html, on = {}) {
   cancelAnimationFrame(anim); off.forEach(f => f()); off = []; unmount?.(); unmount = null; mounted = '';
   app.innerHTML = html; scrollTo(0, 0); bind(on); covers();
 }
-const bind = on => { for (const s in on) app.querySelectorAll(s).forEach(b => { b.onclick = e => { sfx.tap(); on[s](b, e); }; }); };
+const bind = on => { for (const s in on) app.querySelectorAll(s).forEach(b => { b.onclick = e => { play('tap'); on[s](b, e); }; }); };
+// 画面の中の絵。data-cover=ゲームの見本  data-head=参加者の顔  data-scene=大きな絵
+let scene = null;
+const me = () => ({ i: +store.get('faceNo', 0) || 0, pic: myPic(), name: store.get('name', '') });
+const myPic = () => { const p = store.get('pic', ''); return isPic(p) ? p : null; };
 function covers() {
-  const cs = [...app.querySelectorAll('canvas[data-cover]')]; if (!cs.length) return;
-  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  cancelAnimationFrame(anim); const cs = [...app.querySelectorAll('canvas[data-cover],canvas[data-head],canvas[data-scene]')]; if (!cs.length) return; const t0 = performance.now();
   const loop = ms => {
-    for (const cv of cs) { const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) continue; if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } const c = cv.getContext('2d'), k = cv.width / 360; c.setTransform(k, 0, 0, k, 0, -(560 * k - cv.height) * .62); gameOf(cv.dataset.cover).cover(c, still ? 1.4 : ms / 1000); }
-    if (!still) anim = requestAnimationFrame(loop);
+    anim = requestAnimationFrame(loop);
+    for (const cv of cs) {
+      const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) continue; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+      const c = cv.getContext('2d');
+      if (cv.dataset.cover) { const k = cv.width / 360; c.setTransform(k, 0, 0, k, 0, -(560 * k - cv.height) * .62); gameOf(cv.dataset.cover).cover(c, ms / 1000); continue; }
+      c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+      if (cv.dataset.head) { boil(ms / 1000); const u = cv.dataset.head; head(c, u === 'ME' ? me() : who(u), w / 2, h / 2 + 2, w / 128, cv.dataset.mood || 'ok'); } else scene?.(c, w, h, (ms - t0) / 1000);
+    }
   };
-  anim = requestAnimationFrame(loop); if (still) document.fonts?.ready.then(() => { anim = requestAnimationFrame(loop); });
+  anim = requestAnimationFrame(loop);
 }
 
 /* ---- タイトル ---- */
 function title() {
   history.replaceState(null, '', location.pathname + location.search);
-  screen(`<section class="title"><div class="tv"><canvas data-cover="${GAMES[Math.floor(Math.random() * GAMES.length)].id}"></canvas></div>
-    <h1>みんなの<br>ゲーム箱</h1>
-    <nav><button class="btn red" id="solo">ひとりで遊ぶ<small>コンピュータ戦</small></button><button class="btn blue" id="multi">マルチプレイ<small>みんなのスマホで対戦</small></button><button class="btn plain" id="conf">設定</button></nav></section>`,
+  scene = heroScene; screen(`<section class="title"><canvas class="hero" data-scene></canvas><div class="front"><h1>みんなの<br>ゲーム箱</h1>
+    <nav><button class="tape red" id="solo">ひとりで遊ぶ<small>コンピュータ戦</small></button><button class="tape blue" id="multi">マルチプレイ<small>みんなのスマホで対戦</small></button><button class="tape white" id="conf">設定</button></nav></div></section>`,
   { '#solo': soloSetup, '#multi': multi, '#conf': settings });
 }
 const top = (t, id = 'back') => `<header class="top"><button class="back" id="${id}" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2>${t}</h2></header>`;
 
 function settings() {
   const row = (k, l) => `<label class="vol"><b>${l}</b><output id="o-${k}">${Math.round(getVolume(k) * 100)}</output><input type="range" id="v-${k}" min="0" max="100" step="5" value="${Math.round(getVolume(k) * 100)}"></label>`;
-  screen(`<section class="page">${top('設定')}<div class="card">${row('bgm', 'BGMの音量')}${row('se', '効果音の音量')}</div><button class="btn plain" id="try">BGMを試聴する</button></section>`, { '#back': title, '#try': b => { const on = b.dataset.on !== '1'; b.dataset.on = on ? '1' : ''; b.textContent = on ? 'BGMを止める' : 'BGMを試聴する'; bgm(on ? 1 : 0); } });
+  screen(`<section class="page">${top('設定')}<div class="paper">${row('bgm', 'BGMの音量')}${row('se', '効果音の音量')}</div><button class="tape white" id="try">BGMを試聴する</button></section>`, { '#back': title, '#try': b => { const on = b.dataset.on !== '1'; b.dataset.on = on ? '1' : ''; b.textContent = on ? 'BGMを止める' : 'BGMを試聴する'; bgm(on ? 1 : 0); } });
   unmount = () => bgm(0);
-  for (const k of ['bgm', 'se']) { const i = $('#v-' + k); i.oninput = () => { setVolume(k, i.value / 100); $('#o-' + k).textContent = i.value; }; if (k === 'se') i.onchange = () => sfx.ok(); }
+  for (const k of ['bgm', 'se']) { const i = $('#v-' + k); i.oninput = () => { setVolume(k, i.value / 100); $('#o-' + k).textContent = i.value; }; if (k === 'se') i.onchange = () => play('ok'); }
 }
 
 /* ---- ひとり ---- */
@@ -57,11 +67,11 @@ const seg = (name, items, cur) => `<div class="seg" role="group">${items.map(([v
 function soloSetup() {
   let n = +store.get('cpuN', 3), s = +store.get('cpuS', 1);
   const draw = () => {
-    screen(`<section class="page">${top('ひとりで遊ぶ')}<div class="card"><b>コンピュータの人数</b>${seg('n', [1, 2, 3, 5, 7].map(v => [v, v + '人']), n)}<b>つよさ</b>${seg('s', SKILL.map((k, i) => [i, k[0]]), s)}</div><button class="btn red" id="go">ゲームを選ぶ</button></section>`,
+    screen(`<section class="page">${top('ひとりで遊ぶ')}<div class="paper"><b>コンピュータの人数</b>${seg('n', [1, 2, 3, 5, 7].map(v => [v, v + '人']), n)}<b>つよさ</b>${seg('s', SKILL.map((k, i) => [i, k[0]]), s)}</div><button class="tape red" id="go">ゲームを選ぶ</button></section>`,
       { '#back': title, '[data-n]': b => { n = +b.dataset.n; draw(); }, '[data-s]': b => { s = +b.dataset.s; draw(); },
         '#go': async () => {
           store.set('cpuN', n); store.set('cpuS', s); solo = true; net = getSolo(); room = await net.open('SOLO');
-          await room.set('players/me', { name: store.get('name', 'あなた') || 'あなた', joined: 0, on: true });
+          await room.set('players/me', { name: store.get('name', 'あなた') || 'あなた', joined: 0, on: true, ...(myPic() ? { pic: myPic() } : {}) });
           for (let i = 0; i < n; i++) await room.set('players/cpu' + i, { name: CPU[i], joined: i + 1, on: true, skill: SKILL[s][1] + (i % 3 - 1) * .04 });
           enter();
         } });
@@ -71,17 +81,22 @@ function soloSetup() {
 
 /* ---- マルチプレイ ---- */
 async function connect() { try { net = await getOnline(); solo = false; return true; } catch (e) { console.error(e); toast('つながりませんでした。電波を確認してもう一度どうぞ'); return false; } }
-const nameField = () => `<label class="field"><b>なまえ</b><input id="name" maxlength="8" autocomplete="nickname" value="${esc(store.get('name', ''))}" placeholder="8文字まで"></label>`;
+const nameField = () => `<div class="who"><button class="mug" id="mug" aria-label="顔写真を選ぶ"><canvas data-head="ME"></canvas></button><label class="field"><b>なまえ</b><input id="name" maxlength="8" autocomplete="nickname" value="${esc(store.get('name', ''))}" placeholder="8文字まで"></label></div><div class="mugs"><button id="mug2">${myPic() ? '写真を変える' : '自分の顔写真を使う'}</button>${myPic() ? '<button id="mugx">写真を消す</button>' : ''}</div><p class="note">写真は、同じ部屋で遊ぶ人にだけ見えます。部屋を出ると部屋から消えます。</p>`;
+function bindFace(redraw) {
+  const pick = async () => { const p = await choosePhoto(); if (p === undefined) return toast('その写真は使えませんでした。別の写真を選んでください'); if (!p) return; keep(); store.set('pic', p); redraw(); };
+  const keep = () => { const n = $('#name')?.value.trim().slice(0, 8); if (n) store.set('name', n); };
+  bind({ '#mug': pick, '#mug2': pick, '#mugx': () => { keep(); store.set('pic', ''); redraw(); } });
+}
 function readName() { const v = $('#name').value.trim().slice(0, 8); if (!v) { $('#name').focus(); toast('なまえを入れてください'); return; } store.set('name', v); return v; }
 
 function multi() {
-  if (!canOnline) return screen(`<section class="page">${top('マルチプレイ')}<div class="card"><p>オンライン対戦は準備中です。いまは「ひとりで遊ぶ」が使えます。</p></div></section>`, { '#back': title });
-  screen(`<section class="page">${top('マルチプレイ')}<div class="card">${nameField()}</div>
-    <button class="btn red" id="make">部屋を立てる</button>
+  if (!canOnline) return screen(`<section class="page">${top('マルチプレイ')}<div class="paper"><p>オンライン対戦は準備中です。いまは「ひとりで遊ぶ」が使えます。</p></div></section>`, { '#back': title });
+  screen(`<section class="page">${top('マルチプレイ')}<div class="paper">${nameField()}</div>
+    <button class="tape red" id="make">部屋を立てる</button>
     <h3>部屋一覧</h3><ul class="rooms" id="rooms"><li class="empty">さがしています…</li></ul>
-    <form class="card code" id="byCode"><label class="field"><b>部屋番号で入る</b><input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="ABCDE"></label><button class="btn plain">入る</button></form></section>`,
+    <form class="paper code" id="byCode"><label class="field"><b>部屋番号で入る</b><input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="ABCDE"></label><button class="tape white">入る</button></form></section>`,
   { '#back': title, '#make': () => { if (readName()) makeRoom(); } });
-  $('#byCode').onsubmit = e => { e.preventDefault(); if (readName()) join($('#code').value.toUpperCase().trim()); };
+  bindFace(multi); $('#byCode').onsubmit = e => { e.preventDefault(); if (readName()) join($('#code').value.toUpperCase().trim()); };
   const ul = $('#rooms');
   connect().then(ok => {
     if (!ul.isConnected) return; if (!ok) { ul.innerHTML = '<li class="empty">一覧を読み込めませんでした</li>'; return; }
@@ -94,10 +109,11 @@ function multi() {
   });
 }
 
+const openNote = () => 'だれでも一覧から入れます' + (myPic() ? '。入った人には写真も見えます' : '');
 function makeRoom() {
   let open = true;
-  screen(`<section class="page">${top('部屋を立てる')}<div class="card"><label class="field"><b>部屋の名前</b><input id="rt" maxlength="14" value="${esc(store.get('name', '')).slice(0, 60)}の部屋"></label><b>部屋一覧に</b>${seg('o', [[1, '出す'], [0, '出さない']], 1)}<p class="note" id="on">だれでも一覧から入れます</p></div><button class="btn red" id="go">この部屋を立てる</button></section>`,
-    { '#back': multi, '[data-o]': b => { open = b.dataset.o === '1'; app.querySelectorAll('[data-o]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#on').textContent = open ? 'だれでも一覧から入れます' : 'リンクか部屋番号を知っている人だけ入れます'; },
+  screen(`<section class="page">${top('部屋を立てる')}<div class="paper"><label class="field"><b>部屋の名前</b><input id="rt" maxlength="14" value="${esc(store.get('name', '')).slice(0, 60)}の部屋"></label><b>部屋一覧に</b>${seg('o', [[1, '出す'], [0, '出さない']], 1)}<p class="note" id="on">${openNote()}</p></div><button class="tape red" id="go">この部屋を立てる</button></section>`,
+    { '#back': multi, '[data-o]': b => { open = b.dataset.o === '1'; app.querySelectorAll('[data-o]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#on').textContent = open ? openNote() : 'リンクか部屋番号を知っている人だけ入れます'; },
       '#go': async b => {
         const t = $('#rt').value.trim().slice(0, 14) || 'みんなの部屋'; b.disabled = true;
         if (!await connect()) { b.disabled = false; return; }
@@ -113,7 +129,9 @@ async function join(code, info) {
     if (!info && !await net.exists(code)) { toast('その部屋は見つかりませんでした'); return multi(); }
     room = await net.open(code);
     if (Object.values(room.data.players || {}).filter(p => p.on).length >= MAX && !room.data.players[net.uid]) { room.leave(); toast('この部屋は満員です'); return multi(); }
-    await room.set('players/' + net.uid, { name: store.get('name', 'だれか'), joined: room.data.players?.[net.uid]?.joined ?? net.now(), on: true });
+const p = { name: store.get('name', 'だれか'), joined: room.data.players?.[net.uid]?.joined ?? net.now(), on: true }, pic = myPic();
+    if (!pic) await room.set('players/' + net.uid, p);
+    else try { await room.set('players/' + net.uid, { ...p, pic }); room.pic = pic; } catch (e) { await room.set('players/' + net.uid, p); toast('写真は送れませんでした（Firebaseのルールが古いようです）'); }
     if (info) await room.set('info', info);
   } catch (e) { console.error(e); toast('部屋に入れませんでした'); return multi(); }
   history.replaceState(null, '', '#' + code); enter();
@@ -124,13 +142,13 @@ async function leave() { const r = room, was = solo; room = null; if (r) { const
 const people = (r = room) => Object.entries(r.data.players || {}).filter(([, p]) => p.on).sort((a, b) => a[1].joined - b[1].joined || (a[0] < b[0] ? -1 : 1));
 function who(u) {
   const mt = room.data.match, ids = mt?.lives ? Object.keys(mt.lives) : people().map(p => p[0]), p = room.data.players?.[u];
-  return { name: p?.name ?? mt?.names?.[u] ?? 'だれか', skill: p?.skill, color: COLORS[Math.max(0, ids.indexOf(u)) % COLORS.length] };
+  const i = Math.max(0, ids.indexOf(u)); return { name: p?.name ?? mt?.names?.[u] ?? 'だれか', skill: p?.skill, pic: p?.pic, i: i % 12, color: HUES[i % 12] };
 }
 function enter() {
   screen('<section class="page" id="room"></section>'); let sig = '', beat = 0;
   const render = () => {
     if (!room) return; const mt = room.data.match;
-    if (!mt) { const s = 'lobby' + JSON.stringify([room.data.players, room.data.mode, room.data.pick, room.data.votes, room.data.info]); if (s !== sig) { sig = s; lobby(); } }
+    if (!mt) { const s = 'lobby' + JSON.stringify([people().map(([u, p]) => [u, p.name, p.pic?.length]), room.data.mode, room.data.pick, room.data.votes, room.data.info]); if (s !== sig) { sig = s; lobby(); } }
     else if (mt.phase === 'end') { const s = 'end' + mt.id + (net.now() < mt.at - 200); if (s !== sig) { sig = s; ending(mt); } }
     else if (net.now() < mt.at && mt.n === 1) { if (sig !== 'rev' + mt.id) { sig = 'rev' + mt.id; reveal(mt); } }
     else if (sig !== 'play' + mt.id) { sig = 'play' + mt.id; cancelAnimationFrame(anim); unmount?.(); app.innerHTML = '<div id="play"></div><button class="quit" id="quit">ぬける</button>'; unmount = gameOf(mt.game).mount($('#play'), { net, room, uid: net.uid, solo, who }); bind({ '#quit': confirmQuit }); }
@@ -144,7 +162,7 @@ function enter() {
   go();
 }
 function confirmQuit() {
-  const d = document.createElement('dialog'); d.innerHTML = '<p>対戦をぬけますか？</p><div class="two"><button class="btn plain">つづける</button><button class="btn red">ぬける</button></div>';
+  const d = document.createElement('dialog'); d.innerHTML = '<p>対戦をぬけますか？</p><div class="two"><button class="tape white">つづける</button><button class="tape red">ぬける</button></div>';
   app.append(d); const [a, b] = d.querySelectorAll('button'); a.onclick = () => d.remove(); b.onclick = () => leave(); d.showModal();
 }
 
@@ -156,11 +174,11 @@ function lobby() {
   const say = { vote: '遊びたいゲームをタップして投票', random: 'スタートすると自動で決まります', pick: '選ばれたゲームで遊びます' }[mode];
   const y = scrollY;
   app.innerHTML = `<section class="page room">${top(solo ? 'ゲーム選択' : esc(room.data.info?.title || '部屋'), 'out')}
-    ${solo ? '' : `<div class="card invite"><div id="qr"></div><div><b class="codeBig">${room.code}</b><button class="btn plain" id="share">友だちを呼ぶ</button></div></div>`}
-    <ul class="members">${ps.map(([u, p]) => `<li style="--pc:${who(u).color}">${esc(p.name)}${u === net.uid && !solo ? '<small>自分</small>' : ''}</li>`).join('')}</ul>
+    ${solo ? '' : `<div class="paper invite"><div id="qr"></div><div><b class="codeBig">${room.code}</b><button class="tape white" id="share">友だちを呼ぶ</button></div></div>`}
+    <ul class="members">${ps.map(([u, p]) => `<li><canvas data-head="${esc(u)}"></canvas>${esc(p.name)}${u === net.uid && !solo ? '' : ''}</li>`).join('')}</ul>
     <h3>ゲームの決めかた</h3>${seg('mode', modes, mode)}<p class="note">${say}</p>
-    <ul class="shelf">${GAMES.map(g => { const v = mode === 'vote' ? votesOf(g.id) : []; return `<li><button data-game="${g.id}" aria-pressed="${mode !== 'random' && mine === g.id}" ${mode === 'random' ? 'disabled' : ''}><canvas data-cover="${g.id}"></canvas><span><b>${g.title}</b><small>${g.tag}</small><em>${v.map(([u]) => `<i style="--pc:${who(u).color}">${esc(who(u).name)}</i>`).join('')}</em></span></button></li>`; }).join('')}</ul>
-    <button class="btn red start" id="start" ${ready ? '' : 'disabled'}>${ps.length < 2 ? 'あと1人でスタートできます' : 'スタート！'}</button></section>`;
+    <ul class="shelf">${GAMES.map(g => { const v = mode === 'vote' ? votesOf(g.id) : []; return `<li><button data-game="${g.id}" class="slip" aria-pressed="${mode !== 'random' && mine === g.id}" ${mode === 'random' ? 'disabled' : ''}><canvas data-cover="${g.id}"></canvas><span><b>${g.title}</b><small>${g.tag}</small><em>${v.map(([u]) => `<canvas data-head="${esc(u)}" aria-label="${esc(who(u).name)}"></canvas>`).join('')}</em></span></button></li>`; }).join('')}</ul>
+    <button class="tape red start" id="start" ${ready ? '' : 'disabled'}>${ps.length < 2 ? 'あと1人でスタートできます' : 'スタート！'}</button></section>`;
   scrollTo(0, y);
   bind({ '#out': leave, '#share': share, '#start': b => { b.disabled = true; start(); }, '[data-mode]': b => room.set('mode', b.dataset.mode), '[data-game]': b => mode === 'vote' ? room.set('votes/' + net.uid, b.dataset.game) : room.set('pick', b.dataset.game) });
   if (!solo && window.qrcode) { const q = qrcode(0, 'M'); q.addData(link()); q.make(); $('#qr').innerHTML = q.createSvgTag({ scalable: true, margin: 2 }); }
@@ -188,22 +206,30 @@ function start(same) {
 }
 function reveal(mt) {
   clearView(); const g = gameOf(mt.game), how = { vote: '投票の結果', random: 'ランダム抽選', pick: '選ばれたのは', again: 'もう一回！' }[mt.how] || '';
-  app.innerHTML = `<section class="reveal"><p>${how}</p><b id="rn"></b><canvas data-cover="${g.id}"></canvas><p class="note">${g.tag}</p></section>`;
-  const b = $('#rn'); let i = 0; const spin = GAMES.length > 1 && mt.how !== 'pick' && mt.how !== 'again';
-  const t = setInterval(() => { if (!b.isConnected) return clearInterval(t); if (spin && net.now() < mt.at - 1300) { b.textContent = GAMES[i++ % GAMES.length].title; sfx.roll(); } else { b.textContent = g.title; b.className = 'fix'; sfx.go(); clearInterval(t); } }, 90);
+  app.innerHTML = `<section class="reveal"><canvas data-scene></canvas><b id="rn" hidden></b></section>`; const b = $('#rn'); let opened = false; play('roll');
+  scene = (c, w, h, t) => {
+    const left = mt.at - net.now(), open = Math.max(0, Math.min(1, (1300 - left) / 180)); boil(t); c.fillStyle = '#e58a1f'; c.fillRect(0, 0, w, h); scribble(c, R(-20, -20, w + 40, h + 40), '#d97c12', { gap: 36, w: 18, rot: -.5 });
+    text(c, how, w / 2, h * .16, 34, '#fff', { outline: '#191514', ow: 9, rot: -.04 }); box(c, w / 2, h * .66, 1.15, open, open ? '' : '？', open ? 0 : Math.sin(t * 50) * 7);
+    if (open) confetti(c, w, h * .6, t);
+    if (open && !opened) { opened = true; hush(); play('open'); play('tada'); b.textContent = g.title; b.hidden = false; }
+  };
   covers();
 }
 function ending(mt) {
-  clearView(); const g = gameOf(mt.game), rk = g.ranking(mt), first = rk[0].uid, iWon = first === net.uid; iWon ? sfx.win() : sfx.go();
-  app.innerHTML = `<section class="end" style="--pc:${who(first).color}"><p>優勝</p><h1>${esc(who(first).name)}</h1><p class="note">${iWon ? '最後まで生き残りました！' : 'おめでとう！'}</p>
-    <ol>${rk.map(r => `<li class="${r.uid === net.uid ? 'me' : ''}" style="--pc:${who(r.uid).color}"><i>${r.rank}</i><b>${esc(who(r.uid).name)}</b><span>${g.unit(r)}</span></li>`).join('')}</ol>
-    <div class="two"><button class="btn plain" id="pickAgain">ゲームを選ぶ</button><button class="btn red" id="again">もう一回</button></div><button class="link" id="out">${solo ? 'タイトルへ' : '部屋を出る'}</button></section>`;
-  bind({ '#again': () => start(mt.game), '#pickAgain': () => room.tx('match', c => c && c.phase !== 'end' ? undefined : null), '#out': leave });
+  clearView(); hush(); const g = gameOf(mt.game), rk = g.ranking(mt), first = rk[0].uid, iWon = first === net.uid; play('speed'); play(iWon ? 'cheer' : 'clap');
+  app.innerHTML = `<section class="end"><canvas class="podium" data-scene></canvas><div class="page"><ol class="paper">${rk.map(r => `<li class="${r.uid === net.uid ? 'me' : ''}"><i>${r.rank}</i><canvas data-head="${esc(r.uid)}" data-mood="${r.rank === 1 ? 'win' : 'ok'}"></canvas><b>${esc(who(r.uid).name)}</b><span>${g.unit(r)}</span></li>`).join('')}</ol>
+    <div class="two"><button class="tape white" id="pickAgain">ゲームを選ぶ</button><button class="tape red" id="again">もう一回</button></div><button class="link" id="out">${solo ? 'タイトルへ' : '部屋を出る'}</button></div></section>`;
+  const w1 = who(first); scene = (c, w, h, t) => {
+    boil(t); c.fillStyle = '#c9302a'; c.fillRect(0, 0, w, h); scribble(c, R(-20, -20, w + 40, h + 40), '#dd4433', { gap: 40, w: 20, rot: .5 }); confetti(c, w, h, t);
+    const k = Math.min(1, t * 2.4), y = h * .5 + (1 - k) * 160 - Math.abs(Math.sin(t * 5)) * 14; at(c, w / 2, y, Math.sin(t * 5) * .07, h / 260 * 1.1, () => head(c, w1, 0, 0, 1, 'win')); box(c, w / 2, h * 1.03, h / 260 * .72, 1, '', 0);
+    text(c, '優勝！', w / 2, 38, 44, '#ffe34d', { outline: '#191514', ow: 12, rot: -.05 }); text(c, w1.name, w / 2, h - 30, 36, '#fff', { outline: '#191514', ow: 10 });
+  };
+  bind({ '#again': () => start(mt.game), '#pickAgain': () => room.tx('match', c => c && c.phase !== 'end' ? undefined : null), '#out': leave }); covers();
 }
 
 /* ---- 起動 ---- */
 const code = location.hash.slice(1).toUpperCase();
 if (/^[A-Z]{5}$/.test(code) && canOnline) {
   if (store.get('name', '')) { title(); history.replaceState(null, '', '#' + code); join(code); }
-  else { screen(`<section class="page">${top('部屋に招待されました')}<div class="card">${nameField()}</div><button class="btn red" id="go">参加する</button></section>`, { '#back': title, '#go': () => { if (readName()) join(code); } }); }
+  else { const invited = () => { screen(`<section class="page">${top('部屋に招待されました')}<div class="paper">${nameField()}</div><button class="tape red" id="go">参加する</button></section>`, { '#back': title, '#go': () => { if (readName()) join(code); } }); bindFace(invited); }; invited(); }
 } else title();

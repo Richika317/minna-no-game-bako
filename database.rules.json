@@ -28,6 +28,7 @@
             "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 8" },
             "joined": { ".validate": "newData.isNumber()" },
             "on": { ".validate": "newData.isBoolean()" },
+            "pic": { ".validate": "newData.isString() && newData.val().length <= 16000 && newData.val().beginsWith('data:image/jpeg;base64,')" },
             "$other": { ".validate": false }
           }
         },
