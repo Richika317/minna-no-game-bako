@@ -13,6 +13,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let net, room, solo = false, off = [], unmount = null, anim = 0, mounted = '';
 
 addEventListener('pointerdown', unlock, true);
+// 長押しメニュー・文字選択・連打での拡大を止める。入力欄とボタンの操作はそのまま
+const typing = e => e.target.closest?.('input');
+for (const n of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(n, e => { if (!typing(e)) e.preventDefault(); });
+for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, e => { if (!typing(e)) e.preventDefault(); }, { passive: false });
+for (const n of ['touchstart', 'touchend']) document.addEventListener(n, e => { if (e.cancelable && e.target.closest?.('#play') && !e.target.closest('button')) e.preventDefault(); }, { passive: false });
 let tt; function toast(s) { const t = document.getElementById('toast'); t.textContent = s; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 3200); }
 
 function screen(html, on = {}) {

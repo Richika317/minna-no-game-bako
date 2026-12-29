@@ -1,7 +1,10 @@
 :root{--ink:#1d1a26;--sun:#ffd21f;--red:#ff4b3a;--blue:#2aa7ff;--pc:var(--red)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html{color-scheme:light;background:var(--sun)}
+html{color-scheme:light;touch-action:manipulation;-webkit-text-size-adjust:100%;background:var(--sun)}
 body{margin:0;min-height:100dvh;background:var(--sun);color:var(--ink);font:500 16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow-x:clip}
+/* 長押しメニューと文字選択を出さない（入力欄だけは使えるまま） */
+body,body *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}input{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
+#play,#play *{touch-action:none}#play button{touch-action:manipulation}
 [hidden]{display:none!important}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
 h1,h2,h3,.btn,.codeBig,.word,.stamp,.big,.round,.reveal b,.end li i{font-family:"Dela Gothic One",sans-serif;font-weight:400;line-height:1.15}
