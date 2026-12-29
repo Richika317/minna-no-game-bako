@@ -32,8 +32,9 @@ function localNet(shared) {
     async open(code) {
       const key = 'bako:' + code, subs = new Set();
       const ch = shared ? new BroadcastChannel(key) : null;
-      const load = () => shared ? JSON.parse(localStorage[key] || '{}') : room.data;
-      const save = d => { room.data = d; if (shared) { localStorage[key] = JSON.stringify(d); ch.postMessage(1); } subs.forEach(f => f()); };
+      // 別タブの localStorage は反映が遅れることがあるので、版番号の新しいほうを使う
+      const load = () => { if (!shared) return room.data; const d = JSON.parse(localStorage[key] || '{}'); return (d._v || 0) >= (room.data._v || 0) ? d : structuredClone(room.data); };
+      const save = d => { room.data = d; if (shared) { d._v = (d._v || 0) + 1; localStorage[key] = JSON.stringify(d); ch.postMessage(d); } subs.forEach(f => f()); };
       const alone = fn => shared && navigator.locks ? navigator.locks.request(key, fn) : fn();
       const room = {
         code, data: {},
@@ -43,7 +44,7 @@ function localNet(shared) {
         async leave() { subs.clear(); await this.set('players/' + uid, null); ch?.close(); },
       };
       room.data = load();
-      if (ch) ch.onmessage = () => { room.data = load(); subs.forEach(f => f()); };
+      if (ch) ch.onmessage = e => { if ((e.data._v || 0) < (room.data._v || 0)) return; room.data = e.data; subs.forEach(f => f()); };
       return room;
     },
   };
