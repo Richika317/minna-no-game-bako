@@ -36,5 +36,6 @@ with sync_playwright() as pw:
     q.click('#solo'); q.click('[data-n="1"]'); q.click('#go'); q.wait_for_timeout(400); assert 'ゆうき' in q.inner_text('.members') and 'だいち' in q.inner_text('.room'); q.screenshot(path=OUT + '/26solo.png'); q.click('#out')
     q.click('#multi'); q.click('#make'); q.click('#go'); q.wait_for_selector('.codeBig'); code = q.inner_text('.codeBig')
     r = c.new_page(); r.on('pageerror', lambda e: errs.append(str(e))); r.goto('http://localhost:8123/?net=local#' + code); r.wait_for_selector('.codeBig'); r.wait_for_function("() => document.querySelector('.room').innerText.includes('ゆうき')")
-    q.bring_to_front(); q.click('#out'); q.wait_for_selector('#make'); d = r.evaluate("k => JSON.parse(localStorage[k])", 'bako:' + code); assert len(d['cast']) == 1 and len(d['players']) == 1, '出た人の写真が残っている'
+    q.bring_to_front(); q.click('#out'); q.wait_for_selector('#make'); r.wait_for_function("k => { const d = JSON.parse(localStorage[k]); return Object.keys(d.cast).length === 1 && Object.keys(d.players).length === 1; }", arg='bako:' + code, timeout=3000)  # 出た人の写真は残らない
+    r.bring_to_front(); r.click('#out'); r.wait_for_selector('#make'); r.wait_for_function("k => { const d = JSON.parse(localStorage[k]); return !Object.keys(d.cast).length && !Object.keys(d.players).length; }", arg='bako:' + code, timeout=3000)
     print(errs); assert not errs; print('OK')
