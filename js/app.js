@@ -267,6 +267,10 @@ function ending(mt) {
 }
 
 /* ---- 起動 ---- */
+// 古い版が端末に残っていたら、1回だけ読み直す（遊んでいる途中では読み直さない）
+fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(({ v }) => {
+  if (v === document.documentElement.dataset.v || room || sessionStorage.fresh === v) return; sessionStorage.fresh = v; location.reload();
+}).catch(() => {});
 const code = location.hash.slice(1).toUpperCase();
 if (/^[A-Z]{5}$/.test(code) && canOnline) {
   if (store.get('name', '')) { title(); history.replaceState(null, '', '#' + code); join(code); }

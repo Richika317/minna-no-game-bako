@@ -78,3 +78,8 @@ test('友だちの乱入：全員の画面で同じになり、出たり出な�
   }
   console.log(count, seen); assert.equal(Object.keys(count).length, 4); for (const u in count) assert.ok(count[u] > 350); for (const k in seen) assert.ok(seen[k] > 200, k);
 });
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+test('版番号が最新（tools/stamp.py の実行忘れがない）', () => {
+  const before = readFileSync('index.html', 'utf8'); execFileSync('python3', ['tools/stamp.py']); assert.equal(readFileSync('index.html', 'utf8'), before);
+});

@@ -35,6 +35,10 @@ python3 -m http.server 8123
 
 テスト：`node --test`（進行と全ミニゲームの自動プレイ）、`python3 tests/flow.py`・`touch.py`・`photo.py`（画面の通し。Playwrightが必要）
 
+## 公開する
+
+`python3 tools/stamp.py` を実行してからコミットし、`main` にpushするとGitHub Pagesに反映されます。版番号が変わるので、遊ぶ人の画面も次に開いたときに新しくなります。
+
 ## ゲームを足す
 
 `games/<id>/index.js` を作り、`games/index.js` に1行足すと、選択画面、投票、ランダム、CPU戦に並びます。書き出す形は `games/ikinokori/index.js` を見てください。
