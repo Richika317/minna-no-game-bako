@@ -5,7 +5,7 @@ export const UNITS = 5; // ミニゲームの長さ（ゲーム内の秒）。�
 export const levelOf = n => Math.floor((n - 1) / 4);
 export const speedOf = n => Math.min(2, 1 + levelOf(n) * .12);
 export function times(n) {
-  const sp = speedOf(n), word = Math.max(700, 1000 / sp), intro = (n === 1 ? 2600 : 2200 / Math.sqrt(sp)) + word;
+  const sp = speedOf(n), word = Math.max(1000, 1350 / sp), intro = (n === 1 ? 2600 : 2200 / Math.sqrt(sp)) + word;
   return { intro, word, play: UNITS * 1000 / sp };
 }
 
@@ -13,15 +13,17 @@ export function rng(seed, n) {
   let a = (seed ^ Math.imul(n, 0x9E3779B1)) >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-function bag(seed, k, count) {
+function bag(seed, k, count, kinds) {
   const r = rng(seed, 1e6 + k), b = [...Array(count).keys()];
   for (let i = count - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  // 同じ操作のゲームが続かないように、近くのものと入れかえる
+  if (kinds) for (let i = 1; i < count; i++) if (kinds[b[i]] === kinds[b[i - 1]]) for (let j = i + 1; j < count; j++) if (kinds[b[j]] !== kinds[b[i - 1]]) { [b[i], b[j]] = [b[j], b[i]]; break; }
   return b;
 }
 // 全種類を1周するまで同じものは出ない。周の変わり目でも連続しない
-export function pickMicro(seed, n, count) {
-  const k = Math.floor((n - 1) / count), i = (n - 1) % count, b = bag(seed, k, count);
-  if (k > 0 && count > 1) { const prev = pickMicro(seed, k * count, count); if (b[0] === prev) [b[0], b[1]] = [b[1], b[0]]; }
+export function pickMicro(seed, n, count, kinds) {
+  const k = Math.floor((n - 1) / count), i = (n - 1) % count, b = bag(seed, k, count, kinds);
+  if (k > 0 && count > 1) { const prev = pickMicro(seed, k * count, count, kinds); if (b[0] === prev) [b[0], b[1]] = [b[1], b[0]]; }
   return b[i];
 }
 

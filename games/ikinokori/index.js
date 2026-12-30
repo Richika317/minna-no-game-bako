@@ -1,6 +1,6 @@
 // ゲーム1「いきのこり5秒」。画面と入力の担当。進行は rules.js、ルールは micro.js、絵は art.js。
-import { MICROS, W, H } from './micro.js';
-import { pigeon, LETTER } from './art.js';
+import { MICROS, KINDS, W, H } from './micro.js';
+import { pigeon } from './art.js';
 import * as R from './rules.js';
 import { plan, AFTER } from './cameo.js';
 import { boil, E, fill, brush, scribble, at, text, heart, mark, clamp, hash, R as rect } from '../../js/ink.js';
@@ -11,14 +11,14 @@ import { play, hush, bgm } from '../../js/sound.js';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const OJAMA = [['hato', 'ハト'], ['yure', 'ゆらす'], ['sumi', 'スミ']];
 function makeMicro(m) {
-  const g = MICROS[R.pickMicro(m.seed, m.n, MICROS.length)], t = R.times(m.n), o = g.make({ r: R.rng(m.seed, m.n), lv: R.levelOf(m.n), real: t.play / 1000 });
+  const g = MICROS[R.pickMicro(m.seed, m.n, MICROS.length, KINDS)], t = R.times(m.n), o = g.make({ r: R.rng(m.seed, m.n), lv: R.levelOf(m.n), real: t.play / 1000 });
   o.id = g.id; o.clock = 0; return o;
 }
 function run(o, t) { while (o.clock < t - 1e-6) { const dt = Math.min(1 / 60, t - o.clock); o.clock += dt; o.tick(dt, o.clock); } }
 const outcome = o => o.ok === null ? o.def : o.ok, cpuWins = (skill, n) => Math.random() < Math.max(.35, skill - R.levelOf(n) * .04);
 
 export default {
-  id: 'ikinokori', title: 'いきのこり5秒', tag: '5秒のミニゲームが次々に出る。4回ミスしたら負け',
+  id: 'ikinokori', title: 'いきのこり5秒', tag: `5秒のミニゲームが${MICROS.length}種類。4回ミスしたら負け`,
   min: 2, max: 12, newMatch: R.newMatch, ranking: R.ranking, unit: r => `${r.rounds}回戦`,
   cover(c, t) { // ゲーム選択で流す見本
     const k = Math.floor(t / 2.4), g = MICROS[k * 5 % MICROS.length], s = (this._k === k ? this._o : (this._k = k, this._o = Object.assign(g.make({ r: R.rng(k, 3), lv: 0, real: 5 }), { clock: 0 })));
@@ -31,7 +31,7 @@ export default {
     let raf, key = '', o = null, sent = false, settling = 0, lastOk = null, okAt = 0, lastTick = 0, seen = {}, sentOj = false, dead = false, cue = '', gag = null, rung = {};
     const d = (p, x, y, s, mood) => head(c, p, x, y, s, mood), once = (k, n) => { if (!rung[k]) { rung[k] = 1; play(n); } };
     const m = () => room.data.match, move = (kind, mt, u) => `moves/${mt.id}/${kind}/r${mt.n}/${u}`, got = (kind, mt) => room.data.moves?.[mt.id]?.[kind]?.['r' + mt.n] || {};
-    for (const n in LETTER) document.fonts?.load(`40px "${LETTER[n][0]}"`, 'よけろ').catch(() => {});
+    for (const f of ['Reggae One', 'Potta One', 'DotGothic16', 'Yuji Boku', 'Hachi Maru Pop', 'Zen Kaku Gothic New']) document.fonts?.load(`40px "${f}"`, 'よけろ').catch(() => {});
     document.fonts?.load('40px "Yusei Magic"', 'のこり').catch(() => {});
 
     for (const [id, label] of OJAMA) { const b = el('button', 'tape', label); b.onclick = () => { const mt = m(); if (sentOj || !mt) return; sentOj = true; play('tape'); paintOj(); room.set(move('oja', mt, uid), id); }; oj.append(b); }
@@ -64,9 +64,9 @@ export default {
       box(c, 180, 478, .78 + beat * .035, on && gr.box ? 1 : 0, `${mt.n}回戦`, Math.sin(x / 40) * (x % 900 > 640 ? 5 : 0)); if (on && !gr.behind) gr.draw(c, gs, sec, d, gag.p);
     }
     const drawWord = (k) => {
-      const [font, col, line] = LETTER[o.id], cs = [...o.word], s = Math.min(92, 330 / cs.length);
+      const [font, col, line] = o.letter, cs = [...o.word], s = Math.min(92, 330 / cs.length);
       cs.forEach((ch, i) => { const z = clamp(k * 5 - i * .35, 0, 1); if (z > 0) at(c, 180 + (i - (cs.length - 1) / 2) * s * .98, 232 + (i % 2 ? 9 : -7), (i % 2 ? .1 : -.08), 2.4 - 1.4 * z, () => text(c, ch, 0, 0, s, col, { font, outline: line, ow: 14 })); });
-      const w = [...o.hint].length * 17 + 26; fill(c, rect(180 - w / 2, 300, w, 38), '#fff'); text(c, o.hint, 180, 320, 17, '#191514', { font: 'Zen Kaku Gothic New' });
+      const w = Math.min(352, [...o.hint].length * 17 + 26); fill(c, rect(180 - w / 2, 300, w, 38), '#fff'); text(c, o.hint, 180, 320, Math.min(17, 336 / [...o.hint].length), '#191514', { font: 'Zen Kaku Gothic New' });
     };
     function drawHud(mt) {
       const k = hud.width / 360; hc.setTransform(k, 0, 0, k, 0, 0); hc.clearRect(0, 0, 360, 44);
@@ -125,7 +125,7 @@ export default {
       cv.dataset.phase = wx < 0 ? 'inter' : p < 0 ? 'word' : p < 1 ? 'play' : 'done';
       if (wx < 0) drawInter(mt, Math.max(0, x), t);
       else {
-        if (cue !== 'word' && p < 0) { cue = 'word'; play('open'); play('slam'); } if (g > 0) run(o, g); if (p > 0 && cue !== 'go') { cue = 'go'; play('match'); }
+        if (cue !== 'word' && p < 0) { cue = 'word'; play('open'); play('slam'); } if (g > 0) run(o, g); if (p > 0 && cue !== 'go') { cue = 'go'; play('match'); bgm(R.speedOf(mt.n), o.tune); }
         if (wx < 240) { // 箱から飛び出してくる
           drawInter(mt, x, t); const q = 1 - (1 - wx / 240) ** 3; box(c, 180, 478, .8, q, '', 0); at(c, 180 * q + 180 * (1 - q), 280 * q + 420 * (1 - q), (1 - q) * .8, Math.max(.02, q), () => { c.translate(-180, -280); c.beginPath(); c.rect(0, 0, W, H); c.clip(); drawGame(mt, 0, [], now); });
         } else drawGame(mt, g, p > 0 && p < 1 ? effects(mt, now) : [], now);

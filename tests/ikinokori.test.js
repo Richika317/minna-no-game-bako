@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../games/ikinokori/rules.js';
-import { MICROS } from '../games/ikinokori/micro.js';
+import { MICROS, KINDS } from '../games/ikinokori/micro.js';
 
 test('ハートは4つ。3回ミスは生き残り、4回目で脱落', () => {
   let m = R.newMatch(['a', 'b', 'c'], 1, 0);
@@ -27,8 +27,9 @@ test('全員の結果がそろうか、切断・時間切れで次へ進む', ()
   assert.equal(R.shouldSettle(m, { a: 1 }, { a: on.a, b: { on: false } }, end + 600), true);
   assert.equal(R.shouldSettle(m, {}, on, end + 3100), true);
 });
-test('同じミニゲームは続かず、1周で全種類出る', () => {
-  for (let s = 0; s < 300; s++) { const a = Array.from({ length: 48 }, (_, i) => R.pickMicro(s, i + 1, 12)); for (let i = 1; i < 48; i++) assert.notEqual(a[i], a[i - 1]); for (let k = 0; k < 48; k += 12) assert.equal(new Set(a.slice(k, k + 12)).size, 12); }
+test('同じミニゲームも同じ操作も続かず、1周で全種類出る', () => {
+  const C = MICROS.length; assert.ok(C >= 112); assert.equal(new Set(MICROS.map(m => m.id)).size, C);
+  for (let s = 0; s < 60; s++) { const a = Array.from({ length: C * 2 }, (_, i) => R.pickMicro(s, i + 1, C, KINDS)); let same = 0; for (let i = 1; i < a.length; i++) { assert.notEqual(a[i], a[i - 1]); same += KINDS[a[i]] === KINDS[a[i - 1]]; } assert.ok(same <= 4, '同じ操作の連続: ' + same); for (let k = 0; k < C * 2; k += C) assert.equal(new Set(a.slice(k, k + C)).size, C); }
 });
 
 // 人間に近い制約（反応 0.25 秒、指の速さに上限）で遊ぶ自動プレイヤー
@@ -56,17 +57,17 @@ const bots = {
   irero: () => { let last = -9; return (o, t, sp) => { if (!o.fly && t > .35 * sp && t - last > .3 * sp) { last = t; const x = o.mx(t + o.T); o.down(180, 460); o.up(180 + (x - 180) / 300 * 100, 360); } }; },
   awasero: () => { let k = 0; return (o, t, sp) => { if (t / sp > (k + 1) * .52 && o.P[k]) { const p = o.P[k++]; o.down(p.x, p.y); const h = [p.hx, p.hy]; o.move(...h); o.up(...h); } }; },
 };
-function play(g, n, seed, bot) {
+function play(g, n, seed, bot, seedBot) {
   const real = R.times(n).play / 1000, sp = R.speedOf(n), o = g.make({ r: R.rng(seed, n), lv: R.levelOf(n), real });
-  const dt = sp / 60, b = bot?.(); for (let t = dt; t < 5; t += dt) { o.tick(dt, t); b?.(o, t, sp, 1 / 60); }
+  const dt = sp / 60, b = (bot ?? (seedBot && g.bot))?.(); for (let t = dt; t < 5; t += dt) { o.tick(dt, t); b?.(o, t, sp, 1 / 60); }
   return o.ok === null ? o.def : o.ok;
 }
 for (const g of MICROS) test(`${g.id}: 速くなってもクリアできる／放置の結果が正しい`, () => {
-  const rate = n => { let w = 0; for (let s = 0; s < 200; s++) w += play(g, n, s, bots[g.id]); return w / 200; };
+  const rate = n => { let w = 0; for (let s = 0; s < 200; s++) w += play(g, n, s, bots[g.id], true); return w / 200; };
   const r = [1, 13, 25, 37].map(rate); console.log(g.id, ...r);
   assert.ok(r[0] > .9, '1回戦'); assert.ok(r[3] > .4, '最高速');
   const idle = []; for (let s = 0; s < 200; s++) idle.push(play(g, 13, s)); const w = idle.filter(Boolean).length / 200;
-  if (g.id === 'osuna') assert.ok(w > .5 && w < .8); else assert.ok(w < .1, '放置で成功してはいけない: ' + w);
+  if (g.id === 'osuna') assert.ok(w > .5 && w < .8); else if (g.kind === 'still') assert.equal(w, 1); else assert.ok(w < .1, '放置で成功してはいけない: ' + w);
 });
 import { plan } from '../games/ikinokori/cameo.js';
 test('友だちの乱入：全員の画面で同じになり、出たり出なかったりして、全員に出番がある', () => {

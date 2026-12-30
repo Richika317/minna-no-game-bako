@@ -2,10 +2,14 @@
 // make({r: 乱数, lv: 難しさ, real: 実際の秒数}) が1回分を返す。
 //   ok: null=まだ / true=成功 / false=失敗   def: 時間切れのときの結果
 //   tick(dt,t) down(x,y) move(x,y) up(x,y)   se(名前): 効果音（画面側が差し込む）
-import { draw } from './art.js';
+import { draw, LETTER } from './art.js';
+import { list } from './more/g.js';
+import './more/a.js';
+import './more/b.js';
 export const W = 360, H = 560;
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (x, y, a, b) => Math.hypot(x - a, y - b);
-const game = (id, make) => ({ id, make: a => ({ ok: null, def: false, tick() {}, ...make(a), draw(c, t) { draw(id, c, this, t); } }) });
+const TUNE = { tomero: 'cancan', nuke: 'king', yokero: 'tell', osuna: 'fate', fuke: 'elise', sagase: 'turk', renda: 'march', kire: 'sakura', tsume: 'enka', kakuse: 'spy', irero: 'disco', awasero: 'sakura' };
+const game = (id, make) => ({ id, kind: id, tune: TUNE[id], make: a => ({ ok: null, def: false, letter: LETTER[id], tune: TUNE[id], tick() {}, ...make(a), draw(c, t) { draw(id, c, this, t); } }) });
 
 const tomero = game('tomero', ({ r, lv }) => {
   const pop = 1.3 + r() * 2.2, air = Math.max(.72, 1 - lv * .04), shake = .4 + r() * .6;
@@ -161,4 +165,5 @@ const awasero = game('awasero', ({ r, lv }) => {
   };
 });
 
-export const MICROS = [tomero, nuke, yokero, osuna, fuke, sagase, renda, kire, tsume, kakuse, irero, awasero];
+export const MICROS = [tomero, nuke, yokero, osuna, fuke, sagase, renda, kire, tsume, kakuse, irero, awasero, ...list];
+export const KINDS = MICROS.map(m => m.kind);

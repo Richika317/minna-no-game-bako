@@ -12,7 +12,7 @@
 
 ## ゲーム
 
-1. **いきのこり5秒**：約5秒のミニゲーム12種類が次々に出ます。ハートは4つで、4回ミスしたら脱落。4回戦ごとに速くなり、最後の1人が優勝です。脱落した人は、残っている人におじゃまを送れます。
+1. **いきのこり5秒**：約5秒のミニゲーム116種類が次々に出ます。真顔のナレーションでオチがつき、曲もゲームごとに変わります。ハートは4つで、4回ミスしたら脱落。4回戦ごとに速くなり、最後の1人が優勝です。脱落した人は、残っている人におじゃまを送れます。
 
 ## Firebaseの設定（マルチプレイに必要）
 
@@ -51,8 +51,12 @@ python3 -m http.server 8123
 | `ranking(match)` `unit(row)` | 結果画面の順位と、右側に出す文字 |
 | `cover(c, t)` | 選択画面に流す絵（360×560） |
 
+## ミニゲームを足す（いきのこり5秒）
+
+`games/ikinokori/more/kit.js` に遊び方のしくみ（タップ、連打、運ぶ、なぞる、数えるなど25種類）があります。`more/a.js` や `more/b.js` に `g(id, お題, ヒント, しくみ, 絵, { o: 成功のオチ, n: 失敗のオチ, m: 曲, s: 音 })` を1つ足すと、自動で出題とテストの対象になります。
+
 ## 制限
 
 判定は各自の端末で行うため、改造による不正は防げません。知り合いどうしで遊ぶ想定です。
 
-効果音はすべてCC0の素材です（一覧は [audio/CREDITS.md](audio/CREDITS.md)）。`vendor/qrcode.js` は QR Code Generator for JavaScript（Kazuhiko Arase、MIT License）です。
+BGMは、著作権の切れたクラシックや唱歌の自作アレンジと、自作曲です。効果音はすべてCC0の素材です（一覧は [audio/CREDITS.md](audio/CREDITS.md)）。`vendor/qrcode.js` は QR Code Generator for JavaScript（Kazuhiko Arase、MIT License）です。
